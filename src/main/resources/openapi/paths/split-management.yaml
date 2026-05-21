@@ -1,0 +1,70 @@
+previewSplit:
+  post:
+    tags: [SplitManagement]
+    operationId: previewSplit
+    parameters:
+      - name: eventId
+        in: query
+        required: true
+        schema: { type: integer, format: int64 }
+      - name: draftPlanId
+        in: query
+        required: false
+        schema: { type: integer, format: int64 }
+    responses:
+      "200":
+        description: Split preview generated
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/split.yaml#/SplitPreviewDTO'
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "409":
+        $ref: '../responses/common.yaml#/Conflict'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'
+
+getEventBalances:
+  get:
+    tags: [SplitManagement]
+    operationId: getEventBalances
+    parameters:
+      - name: eventId
+        in: query
+        required: true
+        schema: { type: integer, format: int64 }
+    responses:
+      "200":
+        description: Event balances returned
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '../schemas/split.yaml#/PersonBalanceDTO'
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'
+
+getSettlementTransactions:
+  get:
+    tags: [SplitManagement]
+    operationId: getSettlementTransactions
+    parameters:
+      - name: eventId
+        in: query
+        required: true
+        schema: { type: integer, format: int64 }
+    responses:
+      "200":
+        description: Settlement transactions returned
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/settlement.yaml#/SettlementViewDTO'
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'

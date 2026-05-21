@@ -1,0 +1,60 @@
+SplitRuleType:
+  type: string
+  enum:
+    - EXPENSE_SPLIT
+    - ITEM_SPLIT
+    - CATEGORY_SPLIT
+    - ALREADY_PAID
+    - ROUNDING
+
+SplitTargetType:
+  type: string
+  enum:
+    - EVENT
+    - EXPENSE
+    - ITEM
+    - CATEGORY
+
+SplitMethod:
+  type: string
+  enum:
+    - EQUAL
+    - PERCENTAGE
+    - SHARES
+    - EXACT_AMOUNT
+
+SplitRuleDTO:
+  type: object
+  required: [ruleType, targetType, splitMethod]
+  properties:
+    id: { type: integer, format: int64 }
+    ruleType: { $ref: '#/SplitRuleType' }
+    targetType: { $ref: '#/SplitTargetType' }
+    targetId: { type: integer, format: int64, nullable: true }
+    targetName: { type: string, nullable: true }
+    splitMethod: { $ref: '#/SplitMethod' }
+    participantNames:
+      type: array
+      items: { type: string }
+    participantIds:
+      type: array
+      items: { type: integer, format: int64 }
+    note: { type: string }
+
+PersonBalanceDTO:
+  type: object
+  properties:
+    participantId: { type: integer, format: int64 }
+    participantName: { type: string }
+    paidAmount: { type: number }
+    owedAmount: { type: number }
+    netBalance: { type: number }
+
+SplitPreviewDTO:
+  type: object
+  properties:
+    eventId: { type: integer, format: int64 }
+    balances:
+      type: array
+      items:
+        $ref: '#/PersonBalanceDTO'

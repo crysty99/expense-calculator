@@ -1,0 +1,48 @@
+BadRequest:
+  description: Bad Request
+  content:
+    application/json:
+      schema:
+        $ref: '../schemas/error-response.yaml#/ErrorResponse'
+
+NotFound:
+  description: Resource not found
+  content:
+    application/json:
+      schema:
+        $ref: '../schemas/error-response.yaml#/ErrorResponse'
+
+Conflict:
+  description: Conflict
+  content:
+    application/json:
+      schema:
+        $ref: '../schemas/error-response.yaml#/ErrorResponse'
+
+UnsupportedMediaType:
+  description: Unsupported Media Type
+  content:
+    application/json:
+      schema:
+        $ref: '../schemas/error-response.yaml#/ErrorResponse'
+
+NotAcceptable:
+  description: Not Acceptable
+  content:
+    application/json:
+      schema:
+        $ref: '../schemas/error-response.yaml#/ErrorResponse'
+
+MethodNotAllowed:
+  description: Method Not Allowed
+  content:
+    application/json:
+      schema:
+        $ref: '../schemas/error-response.yaml#/ErrorResponse'
+
+InternalServerError:
+  description: Internal Server Error
+  content:
+    application/json:
+      schema:
+        $ref: '../schemas/error-response.yaml#/ErrorResponse'

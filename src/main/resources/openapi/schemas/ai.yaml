@@ -1,0 +1,30 @@
+AiInstructionRequestDTO:
+  type: object
+  required: [eventId, message]
+  properties:
+    eventId: { type: integer, format: int64 }
+    message: { type: string, minLength: 1, maxLength: 4000 }
+
+AiInstructionResponseDTO:
+  type: object
+  properties:
+    assistantMessage: { type: string }
+    requiresConfirmation: { type: boolean }
+    clarificationNeeded: { type: boolean }
+    clarificationQuestion: { type: string, nullable: true }
+    draftPlanId: { type: integer, format: int64, nullable: true }
+    proposedRules:
+      type: array
+      items:
+        $ref: './split.yaml#/SplitRuleDTO'
+
+AiSplitPlanViewDTO:
+  type: object
+  properties:
+    id: { type: integer, format: int64 }
+    eventId: { type: integer, format: int64 }
+    confirmed: { type: boolean }
+    rules:
+      type: array
+      items:
+        $ref: './split.yaml#/SplitRuleDTO'

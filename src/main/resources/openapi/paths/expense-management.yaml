@@ -1,0 +1,95 @@
+createExpense:
+  post:
+    tags: [ExpenseManagement]
+    operationId: createExpense
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../schemas/expense.yaml#/ExpenseCreateDTO'
+    responses:
+      "201":
+        description: Expense created
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/expense.yaml#/ExpenseViewDTO'
+      "400":
+        $ref: '../responses/common.yaml#/BadRequest'
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'
+
+updateExpense:
+  patch:
+    tags: [ExpenseManagement]
+    operationId: updateExpense
+    parameters:
+      - name: id
+        in: query
+        required: true
+        schema: { type: integer, format: int64 }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../schemas/expense.yaml#/ExpenseUpdateDTO'
+    responses:
+      "200":
+        description: Expense updated
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/expense.yaml#/ExpenseViewDTO'
+      "400":
+        $ref: '../responses/common.yaml#/BadRequest'
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'
+
+deleteExpense:
+  delete:
+    tags: [ExpenseManagement]
+    operationId: deleteExpense
+    parameters:
+      - name: id
+        in: query
+        required: true
+        schema: { type: integer, format: int64 }
+    responses:
+      "200":
+        description: Expense deleted
+        content:
+          application/json:
+            schema: { type: boolean }
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'
+
+listExpensesByEvent:
+  get:
+    tags: [ExpenseManagement]
+    operationId: listExpensesByEvent
+    parameters:
+      - name: eventId
+        in: query
+        required: true
+        schema: { type: integer, format: int64 }
+    responses:
+      "200":
+        description: Expenses found
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '../schemas/expense.yaml#/ExpenseViewDTO'
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'

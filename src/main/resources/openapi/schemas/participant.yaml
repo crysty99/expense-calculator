@@ -1,0 +1,19 @@
+ParticipantCreateDTO:
+  type: object
+  required: [displayName]
+  properties:
+    displayName: { type: string, minLength: 1, maxLength: 255 }
+
+ParticipantUpdateDTO:
+  type: object
+  properties:
+    displayName: { type: string, minLength: 1, maxLength: 255, nullable: true }
+    active: { type: boolean, nullable: true }
+
+ParticipantViewDTO:
+  type: object
+  properties:
+    id: { type: integer, format: int64 }
+    eventId: { type: integer, format: int64 }
+    displayName: { type: string }
+    active: { type: boolean }

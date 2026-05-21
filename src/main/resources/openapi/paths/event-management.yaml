@@ -1,0 +1,126 @@
+createEvent:
+  post:
+    tags: [EventManagement]
+    operationId: createEvent
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../schemas/event.yaml#/EventCreateDTO'
+    responses:
+      "201":
+        description: Event created
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/event.yaml#/EventViewDTO'
+      "400":
+        $ref: '../responses/common.yaml#/BadRequest'
+      "415":
+        $ref: '../responses/common.yaml#/UnsupportedMediaType'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'
+
+getEventById:
+  get:
+    tags: [EventManagement]
+    operationId: getEventById
+    parameters:
+      - name: id
+        in: query
+        required: true
+        schema: { type: integer, format: int64 }
+    responses:
+      "200":
+        description: Event found
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/event.yaml#/EventViewDTO'
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'
+
+searchEvents:
+  post:
+    tags: [EventManagement]
+    operationId: searchEvents
+    parameters:
+      - name: page
+        in: query
+        required: false
+        schema: { type: integer, default: 0 }
+      - name: size
+        in: query
+        required: false
+        schema: { type: integer, default: 20 }
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: '../schemas/event.yaml#/EventSearchDTO'
+    responses:
+      "200":
+        description: Events found
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/event.yaml#/EventViewDTOPage'
+      "400":
+        $ref: '../responses/common.yaml#/BadRequest'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'
+
+updateEvent:
+  patch:
+    tags: [EventManagement]
+    operationId: updateEvent
+    parameters:
+      - name: id
+        in: query
+        required: true
+        schema: { type: integer, format: int64 }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../schemas/event.yaml#/EventUpdateDTO'
+    responses:
+      "200":
+        description: Event updated
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/event.yaml#/EventViewDTO'
+      "400":
+        $ref: '../responses/common.yaml#/BadRequest'
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "409":
+        $ref: '../responses/common.yaml#/Conflict'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'
+
+deleteEvent:
+  delete:
+    tags: [EventManagement]
+    operationId: deleteEvent
+    parameters:
+      - name: id
+        in: query
+        required: true
+        schema: { type: integer, format: int64 }
+    responses:
+      "200":
+        description: Event deleted
+        content:
+          application/json:
+            schema: { type: boolean }
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'

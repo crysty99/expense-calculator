@@ -1,0 +1,100 @@
+addParticipant:
+  post:
+    tags: [ParticipantManagement]
+    operationId: addParticipant
+    parameters:
+      - name: eventId
+        in: query
+        required: true
+        schema: { type: integer, format: int64 }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../schemas/participant.yaml#/ParticipantCreateDTO'
+    responses:
+      "201":
+        description: Participant added
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/participant.yaml#/ParticipantViewDTO'
+      "400":
+        $ref: '../responses/common.yaml#/BadRequest'
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "409":
+        $ref: '../responses/common.yaml#/Conflict'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'
+
+updateParticipant:
+  patch:
+    tags: [ParticipantManagement]
+    operationId: updateParticipant
+    parameters:
+      - name: id
+        in: query
+        required: true
+        schema: { type: integer, format: int64 }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../schemas/participant.yaml#/ParticipantUpdateDTO'
+    responses:
+      "200":
+        description: Participant updated
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/participant.yaml#/ParticipantViewDTO'
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'
+
+removeParticipant:
+  delete:
+    tags: [ParticipantManagement]
+    operationId: removeParticipant
+    parameters:
+      - name: id
+        in: query
+        required: true
+        schema: { type: integer, format: int64 }
+    responses:
+      "200":
+        description: Participant removed
+        content:
+          application/json:
+            schema: { type: boolean }
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'
+
+listParticipantsByEvent:
+  get:
+    tags: [ParticipantManagement]
+    operationId: listParticipantsByEvent
+    parameters:
+      - name: eventId
+        in: query
+        required: true
+        schema: { type: integer, format: int64 }
+    responses:
+      "200":
+        description: Participants found
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '../schemas/participant.yaml#/ParticipantViewDTO'
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'

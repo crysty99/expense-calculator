@@ -1,0 +1,17 @@
+SettlementTransactionDTO:
+  type: object
+  properties:
+    fromParticipantId: { type: integer, format: int64 }
+    fromParticipantName: { type: string }
+    toParticipantId: { type: integer, format: int64 }
+    toParticipantName: { type: string }
+    amount: { type: number }
+
+SettlementViewDTO:
+  type: object
+  properties:
+    eventId: { type: integer, format: int64 }
+    transactions:
+      type: array
+      items:
+        $ref: '#/SettlementTransactionDTO'

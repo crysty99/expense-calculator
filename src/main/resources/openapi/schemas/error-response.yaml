@@ -1,0 +1,12 @@
+ErrorResponse:
+  type: object
+  required: [ message, code, timestamp, path ]
+  properties:
+    message: { type: string }
+    code: { type: string, description: "Application specific error code" }
+    timestamp: { type: string, format: date-time }
+    path: { type: string }
+    errors:
+      type: object
+      additionalProperties: { type: string }
+      description: "Field validation errors (only present for validation failures)"
