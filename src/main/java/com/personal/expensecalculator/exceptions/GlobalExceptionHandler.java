@@ -120,7 +120,7 @@ public class GlobalExceptionHandler {
         return errorResponse("Mising path variable: " + ex.getVariableName(), "BAD_REQUEST", request, null);
     }
 
-    @ExceptionHandler({IllegalArgumentException.class, IllegalStateException.class})
+    @ExceptionHandler({IllegalArgumentException.class, IllegalStateException.class, BusinessException.class})
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorResponse handleIllegalArgument(Exception ex, HttpServletRequest request) {
         return errorResponse(ex.getMessage(), "BAD_REQUEST", request, null);
