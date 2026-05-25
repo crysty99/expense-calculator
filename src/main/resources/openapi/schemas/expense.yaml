@@ -1,0 +1,64 @@
+ExpenseCategory:
+  type: string
+  enum:
+    - FOOD
+    - DRINKS
+    - ALCOHOL
+    - TRANSPORT
+    - ACCOMMODATION
+    - GROCERIES
+    - ENTERTAINMENT
+    - OTHER
+
+ExpenseItemDTO:
+  type: object
+  required: [name, amount]
+  properties:
+    id: { type: integer, format: int64 }
+    name: { type: string, minLength: 1, maxLength: 255 }
+    quantity: { type: number, default: 1 }
+    unitPrice: { type: number }
+    amount: { type: number }
+    category: { $ref: '#/ExpenseCategory' }
+
+ExpenseCreateDTO:
+  type: object
+  required: [eventId, paidByParticipantId, title, amount]
+  properties:
+    eventId: { type: integer, format: int64 }
+    paidByParticipantId: { type: integer, format: int64 }
+    title: { type: string, minLength: 1, maxLength: 255 }
+    amount: { type: number, minimum: 0.01 }
+    category: { $ref: '#/ExpenseCategory' }
+    items:
+      type: array
+      items:
+        $ref: '#/ExpenseItemDTO'
+
+ExpenseUpdateDTO:
+  type: object
+  properties:
+    paidByParticipantId: { type: integer, format: int64, nullable: true }
+    title: { type: string, minLength: 1, maxLength: 255, nullable: true }
+    amount: { type: number, minimum: 0.01, nullable: true }
+    category: { $ref: '#/ExpenseCategory' }
+    items:
+      type: array
+      nullable: true
+      items:
+        $ref: '#/ExpenseItemDTO'
+
+ExpenseViewDTO:
+  type: object
+  properties:
+    id: { type: integer, format: int64 }
+    eventId: { type: integer, format: int64 }
+    paidByParticipantId: { type: integer, format: int64 }
+    paidByParticipantName: { type: string }
+    title: { type: string }
+    amount: { type: number }
+    category: { $ref: '#/ExpenseCategory' }
+    items:
+      type: array
+      items:
+        $ref: '#/ExpenseItemDTO'

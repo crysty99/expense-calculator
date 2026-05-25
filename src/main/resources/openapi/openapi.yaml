@@ -1,0 +1,135 @@
+openapi: 3.0.3
+info:
+  title: Expense Calculator API
+  version: "1.0"
+
+tags:
+  - name: EventManagement
+    description: Operations for expense events
+  - name: ParticipantManagement
+    description: Operations for event participants
+  - name: ExpenseManagement
+    description: Operations for expenses
+  - name: AiManagement
+    description: Natural language split instructions
+  - name: SplitManagement
+    description: Split preview and settlement operations
+
+paths:
+  /createEvent:
+    $ref: './paths/event-management.yaml#/createEvent'
+  /getEventById:
+    $ref: './paths/event-management.yaml#/getEventById'
+  /searchEvents:
+    $ref: './paths/event-management.yaml#/searchEvents'
+  /updateEvent:
+    $ref: './paths/event-management.yaml#/updateEvent'
+  /deleteEvent:
+    $ref: './paths/event-management.yaml#/deleteEvent'
+
+  /addParticipant:
+    $ref: './paths/participant-management.yaml#/addParticipant'
+  /updateParticipant:
+    $ref: './paths/participant-management.yaml#/updateParticipant'
+  /removeParticipant:
+    $ref: './paths/participant-management.yaml#/removeParticipant'
+  /listParticipantsByEvent:
+    $ref: './paths/participant-management.yaml#/listParticipantsByEvent'
+
+  /createExpense:
+    $ref: './paths/expense-management.yaml#/createExpense'
+  /updateExpense:
+    $ref: './paths/expense-management.yaml#/updateExpense'
+  /deleteExpense:
+    $ref: './paths/expense-management.yaml#/deleteExpense'
+  /listExpensesByEvent:
+    $ref: './paths/expense-management.yaml#/listExpensesByEvent'
+
+  /sendAiInstruction:
+    $ref: './paths/ai-management.yaml#/sendAiInstruction'
+  /confirmAiSplitPlan:
+    $ref: './paths/ai-management.yaml#/confirmAiSplitPlan'
+
+  /previewSplit:
+    $ref: './paths/split-management.yaml#/previewSplit'
+  /getEventBalances:
+    $ref: './paths/split-management.yaml#/getEventBalances'
+  /getSettlementTransactions:
+    $ref: './paths/split-management.yaml#/getSettlementTransactions'
+
+components:
+  responses:
+    BadRequest:
+      $ref: './responses/common.yaml#/BadRequest'
+    NotFound:
+      $ref: './responses/common.yaml#/NotFound'
+    Conflict:
+      $ref: './responses/common.yaml#/Conflict'
+    InternalServerError:
+      $ref: './responses/common.yaml#/InternalServerError'
+    UnsupportedMediaType:
+      $ref: './responses/common.yaml#/UnsupportedMediaType'
+    NotAcceptable:
+      $ref: './responses/common.yaml#/NotAcceptable'
+    MethodNotAllowed:
+      $ref: './responses/common.yaml#/MethodNotAllowed'
+
+  schemas:
+    ErrorResponse:
+      $ref: './schemas/error-response.yaml#/ErrorResponse'
+
+    EventStatus:
+      $ref: './schemas/event.yaml#/EventStatus'
+    EventCreateDTO:
+      $ref: './schemas/event.yaml#/EventCreateDTO'
+    EventUpdateDTO:
+      $ref: './schemas/event.yaml#/EventUpdateDTO'
+    EventSearchDTO:
+      $ref: './schemas/event.yaml#/EventSearchDTO'
+    EventViewDTO:
+      $ref: './schemas/event.yaml#/EventViewDTO'
+    EventViewDTOPage:
+      $ref: './schemas/event.yaml#/EventViewDTOPage'
+
+    ParticipantCreateDTO:
+      $ref: './schemas/participant.yaml#/ParticipantCreateDTO'
+    ParticipantUpdateDTO:
+      $ref: './schemas/participant.yaml#/ParticipantUpdateDTO'
+    ParticipantViewDTO:
+      $ref: './schemas/participant.yaml#/ParticipantViewDTO'
+
+    ExpenseCategory:
+      $ref: './schemas/expense.yaml#/ExpenseCategory'
+    ExpenseCreateDTO:
+      $ref: './schemas/expense.yaml#/ExpenseCreateDTO'
+    ExpenseUpdateDTO:
+      $ref: './schemas/expense.yaml#/ExpenseUpdateDTO'
+    ExpenseViewDTO:
+      $ref: './schemas/expense.yaml#/ExpenseViewDTO'
+    ExpenseItemDTO:
+      $ref: './schemas/expense.yaml#/ExpenseItemDTO'
+
+    AiInstructionRequestDTO:
+      $ref: './schemas/ai.yaml#/AiInstructionRequestDTO'
+    AiInstructionResponseDTO:
+      $ref: './schemas/ai.yaml#/AiInstructionResponseDTO'
+    AiSplitPlanViewDTO:
+      $ref: './schemas/ai.yaml#/AiSplitPlanViewDTO'
+
+    SplitRuleType:
+      $ref: './schemas/split.yaml#/SplitRuleType'
+    SplitTargetType:
+      $ref: './schemas/split.yaml#/SplitTargetType'
+    SplitMethod:
+      $ref: './schemas/split.yaml#/SplitMethod'
+    SplitRuleDTO:
+      $ref: './schemas/split.yaml#/SplitRuleDTO'
+    SplitPreviewDTO:
+      $ref: './schemas/split.yaml#/SplitPreviewDTO'
+    PersonBalanceDTO:
+      $ref: './schemas/split.yaml#/PersonBalanceDTO'
+
+    SettlementTransactionDTO:
+      $ref: './schemas/settlement.yaml#/SettlementTransactionDTO'
+    SettlementViewDTO:
+      $ref: './schemas/settlement.yaml#/SettlementViewDTO'

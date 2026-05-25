@@ -1,0 +1,46 @@
+sendAiInstruction:
+  post:
+    tags: [AiManagement]
+    operationId: sendAiInstruction
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../schemas/ai.yaml#/AiInstructionRequestDTO'
+    responses:
+      "200":
+        description: AI instruction parsed
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/ai.yaml#/AiInstructionResponseDTO'
+      "400":
+        $ref: '../responses/common.yaml#/BadRequest'
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'
+
+confirmAiSplitPlan:
+  post:
+    tags: [AiManagement]
+    operationId: confirmAiSplitPlan
+    parameters:
+      - name: draftPlanId
+        in: query
+        required: true
+        schema: { type: integer, format: int64 }
+    responses:
+      "200":
+        description: AI split plan confirmed
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/ai.yaml#/AiSplitPlanViewDTO'
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "409":
+        $ref: '../responses/common.yaml#/Conflict'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'
