@@ -14,6 +14,8 @@ tags:
     description: Natural language split instructions
   - name: SplitManagement
     description: Split preview and settlement operations
+  - name: SplitRuleManagement
+    description: Operations for split rules
 
 paths:
   /createEvent:
@@ -56,6 +58,13 @@ paths:
     $ref: './paths/split-management.yaml#/getEventBalances'
   /getSettlementTransactions:
     $ref: './paths/split-management.yaml#/getSettlementTransactions'
+
+  /createSplitRule:
+    $ref: './paths/split-rule-management.yaml#/createSplitRule'
+  /listSplitRulesByEvent:
+    $ref: './paths/split-rule-management.yaml#/listSplitRulesByEvent'
+  /deleteSplitRule:
+    $ref: './paths/split-rule-management.yaml#/deleteSplitRule'
 
 components:
   responses:
@@ -128,6 +137,10 @@ components:
       $ref: './schemas/split.yaml#/SplitPreviewDTO'
     PersonBalanceDTO:
       $ref: './schemas/split.yaml#/PersonBalanceDTO'
+    SplitRuleCreateDTO:
+      $ref: './schemas/split-rule.yaml#/SplitRuleCreateDTO'
+    SplitRuleViewDTO:
+      $ref: './schemas/split-rule.yaml#/SplitRuleViewDTO'
 
     SettlementTransactionDTO:
       $ref: './schemas/settlement.yaml#/SettlementTransactionDTO'
