@@ -1,0 +1,73 @@
+createSplitRule:
+  post:
+    tags: [SplitRuleManagement]
+    operationId: createSplitRule
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../schemas/split-rule.yaml#/SplitRuleCreateDTO'
+    responses:
+      "201":
+        description: Split rule created
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/split-rule.yaml#/SplitRuleViewDTO'
+      "400":
+        $ref: '../responses/common.yaml#/BadRequest'
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "409":
+        $ref: '../responses/common.yaml#/Conflict'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'
+
+listSplitRulesByEvent:
+  get:
+    tags: [SplitRuleManagement]
+    operationId: listSplitRulesByEvent
+    parameters:
+      - name: eventId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+    responses:
+      "200":
+        description: Split rules found
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '../schemas/split-rule.yaml#/SplitRuleViewDTO'
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'
+
+deleteSplitRule:
+  delete:
+    tags: [SplitRuleManagement]
+    operationId: deleteSplitRule
+    parameters:
+      - name: id
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+    responses:
+      "200":
+        description: Split rule deleted
+        content:
+          application/json:
+            schema:
+              type: boolean
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'
