@@ -1,18 +1,16 @@
 package com.personal.expensecalculator;
 
+import com.personal.expensecalculator.exceptions.BusinessException;
 import com.personal.expensecalculator.model.Event;
 import com.personal.expensecalculator.model.Expense;
 import com.personal.expensecalculator.model.Participant;
+import com.personal.expensecalculator.model.SplitRule;
 import com.personal.expensecalculator.repository.EventRepository;
 import com.personal.expensecalculator.repository.ExpenseRepository;
 import com.personal.expensecalculator.repository.ParticipantRepository;
+import com.personal.expensecalculator.repository.SplitRuleRepository;
 import com.personal.expensecalculator.service.SplitService;
-import com.personal.generated.model.EventStatus;
-import com.personal.generated.model.ExpenseCategory;
-import com.personal.generated.model.PersonBalanceDTO;
-import com.personal.generated.model.SettlementTransactionDTO;
-import com.personal.generated.model.SettlementViewDTO;
-import com.personal.generated.model.SplitPreviewDTO;
+import com.personal.generated.model.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,9 +24,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -46,8 +42,12 @@ class SplitServiceIntegrationTest {
     @Autowired
     private ExpenseRepository expenseRepository;
 
+    @Autowired
+    private SplitRuleRepository splitRuleRepository;
+
     @BeforeEach
     void setUp() {
+        splitRuleRepository.deleteAll();
         expenseRepository.deleteAll();
         participantRepository.deleteAll();
         eventRepository.deleteAll();
@@ -177,6 +177,120 @@ class SplitServiceIntegrationTest {
 
         assertBalance(balancesByName.get("Sorin"), sorin.getId(), "Sorin", "100.00", "50.00", "50.00");
         assertBalance(balancesByName.get("Ana"), ana.getId(), "Ana", "0.00", "50.00", "-50.00");
+    }
+
+    @Test
+    void previewSplit_shouldUseExpenseSpecificSplitRule_whenExpenseRuleExists() {
+        Event event = createEvent("Weekend Brasov");
+
+        Participant sorin = createParticipant(event, "Sorin", true);
+        Participant ana = createParticipant(event, "Ana", true);
+        Participant vlad = createParticipant(event, "Vlad", true);
+        Participant mihai = createParticipant(event, "Mihai", true);
+
+        Expense lidl = createExpense(event, sorin, "Lidl", "300.00", ExpenseCategory.GROCERIES);
+        Expense taxi = createExpense(event, ana, "Taxi", "120.00", ExpenseCategory.TRANSPORT);
+        Expense pizza = createExpense(event, vlad, "Pizza", "240.00", ExpenseCategory.FOOD);
+
+        createExpenseSplitRule(event, taxi, List.of(sorin, ana, vlad));
+
+        SplitPreviewDTO result = splitService.previewSplit(event.getId(), null);
+
+        assertNotNull(result);
+        assertEquals(event.getId(), result.getEventId());
+        assertEquals(4, result.getBalances().size());
+
+        Map<String, PersonBalanceDTO> balancesByName = result.getBalances().stream()
+                .collect(Collectors.toMap(PersonBalanceDTO::getParticipantName, Function.identity()));
+
+        assertBalance(balancesByName.get("Sorin"), sorin.getId(), "Sorin", "300.00", "175.00", "125.00");
+        assertBalance(balancesByName.get("Ana"), ana.getId(), "Ana", "120.00", "175.00", "-55.00");
+        assertBalance(balancesByName.get("Vlad"), vlad.getId(), "Vlad", "240.00", "175.00", "65.00");
+        assertBalance(balancesByName.get("Mihai"), mihai.getId(), "Mihai", "0.00", "135.00", "-135.00");
+    }
+
+    @Test
+    void getSettlementTransactions_shouldUseExpenseSpecificSplitRule_whenExpenseRuleExists() {
+        Event event = createEvent("Weekend Brasov");
+
+        Participant sorin = createParticipant(event, "Sorin", true);
+        Participant ana = createParticipant(event, "Ana", true);
+        Participant vlad = createParticipant(event, "Vlad", true);
+        Participant mihai = createParticipant(event, "Mihai", true);
+
+        createExpense(event, sorin, "Lidl", "300.00", ExpenseCategory.GROCERIES);
+        Expense taxi = createExpense(event, ana, "Taxi", "120.00", ExpenseCategory.TRANSPORT);
+        createExpense(event, vlad, "Pizza", "240.00", ExpenseCategory.FOOD);
+
+        createExpenseSplitRule(event, taxi, List.of(sorin, ana, vlad));
+
+        SettlementViewDTO settlement = splitService.getSettlementTransactions(event.getId());
+
+        assertNotNull(settlement);
+        assertEquals(event.getId(), settlement.getEventId());
+        assertMoney("190.00", sumTransactions(settlement.getTransactions()));
+
+        Map<String, BigDecimal> paidByDebtor = settlement.getTransactions().stream()
+                .collect(Collectors.groupingBy(
+                        SettlementTransactionDTO::getFromParticipantName,
+                        Collectors.mapping(
+                                SettlementTransactionDTO::getAmount,
+                                Collectors.reducing(BigDecimal.ZERO, BigDecimal::add)
+                        )
+                ));
+
+        Map<String, BigDecimal> receivedByCreditor = settlement.getTransactions().stream()
+                .collect(Collectors.groupingBy(
+                        SettlementTransactionDTO::getToParticipantName,
+                        Collectors.mapping(
+                                SettlementTransactionDTO::getAmount,
+                                Collectors.reducing(BigDecimal.ZERO, BigDecimal::add)
+                        )
+                ));
+
+        assertMoney("135.00", paidByDebtor.get("Mihai"));
+        assertMoney("55.00", paidByDebtor.get("Ana"));
+
+        assertMoney("125.00", receivedByCreditor.get("Sorin"));
+        assertMoney("65.00", receivedByCreditor.get("Vlad"));
+    }
+
+    @Test
+    void previewSplit_shouldFail_whenExpenseRuleContainsInactiveParticipant() {
+        Event event = createEvent("Invalid rule test");
+
+        Participant sorin = createParticipant(event, "Sorin", true);
+        Participant ana = createParticipant(event, "Ana", true);
+        Participant vlad = createParticipant(event, "Vlad", false);
+
+        Expense taxi = createExpense(event, sorin, "Taxi", "90.00", ExpenseCategory.TRANSPORT);
+
+        createExpenseSplitRule(event, taxi, List.of(sorin, ana, vlad));
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> splitService.previewSplit(event.getId(), null)
+        );
+
+        assertTrue(exception.getMessage().contains("inactive") || exception.getMessage().contains("invalid"));
+    }
+
+    private SplitRule createExpenseSplitRule(
+            Event event,
+            Expense expense,
+            List<Participant> participants
+    ) {
+        SplitRule splitRule = new SplitRule();
+        splitRule.setEvent(event);
+        splitRule.setTargetExpense(expense);
+        splitRule.setRuleType(SplitRuleType.EXPENSE_SPLIT);
+        splitRule.setTargetType(SplitTargetType.EXPENSE);
+        splitRule.setSplitMethod(SplitMethod.EQUAL);
+        splitRule.setActive(true);
+
+        participants.forEach(splitRule::addParticipant);
+
+        return splitRuleRepository.save(splitRule);
     }
 
     private Event createEvent(String name) {
