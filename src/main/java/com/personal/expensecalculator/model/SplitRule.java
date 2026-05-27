@@ -43,6 +43,10 @@ public class SplitRule {
     @JoinColumn(name = "target_expense_id")
     private Expense targetExpense;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "target_expense_item_id")
+    private ExpenseItem targetExpenseItem;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "rule_type", nullable = false, length = 50)
     private SplitRuleType ruleType;

@@ -3,6 +3,7 @@ package com.personal.expensecalculator.controller;
 import com.personal.expensecalculator.service.SplitRuleService;
 import com.personal.generated.api.SplitRuleManagementApi;
 import com.personal.generated.model.SplitRuleCreateDTO;
+import com.personal.generated.model.SplitRuleUpdateDTO;
 import com.personal.generated.model.SplitRuleViewDTO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +25,11 @@ public class SplitRuleManagementController implements SplitRuleManagementApi {
     @Override
     public ResponseEntity<List<SplitRuleViewDTO>> listSplitRulesByEvent(Long eventId) {
         return ResponseEntity.ok(splitRuleService.listSplitRulesByEvent(eventId));
+    }
+
+    @Override
+    public ResponseEntity<SplitRuleViewDTO> updateSplitRule(Long id, SplitRuleUpdateDTO splitRuleUpdateDTO) {
+        return ResponseEntity.ok(splitRuleService.updateSplitRule(id, splitRuleUpdateDTO));
     }
 
     @Override
