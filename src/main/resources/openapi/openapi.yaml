@@ -65,6 +65,8 @@ paths:
     $ref: './paths/split-rule-management.yaml#/listSplitRulesByEvent'
   /deleteSplitRule:
     $ref: './paths/split-rule-management.yaml#/deleteSplitRule'
+  /updateSplitRule:
+    $ref: './paths/split-rule-management.yaml#/updateSplitRule'
 
 components:
   responses:
@@ -141,6 +143,8 @@ components:
       $ref: './schemas/split-rule.yaml#/SplitRuleCreateDTO'
     SplitRuleViewDTO:
       $ref: './schemas/split-rule.yaml#/SplitRuleViewDTO'
+    SplitRuleUpdateDTO:
+      $ref: './schemas/split-rule.yaml#/SplitRuleUpdateDTO'
 
     SettlementTransactionDTO:
       $ref: './schemas/settlement.yaml#/SettlementTransactionDTO'

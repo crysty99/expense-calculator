@@ -8,11 +8,7 @@ import com.personal.expensecalculator.model.Participant;
 import com.personal.expensecalculator.model.SplitRule;
 import com.personal.expensecalculator.repository.SplitRuleRepository;
 import com.personal.expensecalculator.util.SplitRuleMapper;
-import com.personal.generated.model.SplitMethod;
-import com.personal.generated.model.SplitRuleCreateDTO;
-import com.personal.generated.model.SplitRuleType;
-import com.personal.generated.model.SplitRuleViewDTO;
-import com.personal.generated.model.SplitTargetType;
+import com.personal.generated.model.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -65,6 +61,41 @@ public class SplitRuleService {
             validateParticipantIsActive(participant);
 
             splitRule.addParticipant(participant);
+        }
+
+        SplitRule savedRule = splitRuleRepository.save(splitRule);
+
+        return SplitRuleMapper.toViewDTO(savedRule);
+    }
+
+    public SplitRuleViewDTO updateSplitRule(Long id, SplitRuleUpdateDTO request) {
+        SplitRule splitRule = splitRuleRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Split rule not found with id: " + id));
+
+        if (!splitRule.isActive()) {
+            throw new BusinessException("Cannot update an inactive split rule.");
+        }
+
+        if (request.getParticipantIds() != null) {
+            if (request.getParticipantIds().isEmpty()) {
+                throw new BusinessException("At least one participant is required.");
+            }
+
+            splitRule.clearParticipants();
+
+            Set<Long> uniqueParticipantIds = new LinkedHashSet<>(request.getParticipantIds());
+
+            for (Long participantId : uniqueParticipantIds) {
+                Participant participant = participantService.getParticipantEntityById(participantId);
+                validateParticipantBelongsToEvent(participant, splitRule.getEvent().getId());
+                validateParticipantIsActive(participant);
+
+                splitRule.addParticipant(participant);
+            }
+        }
+
+        if (request.getNote() != null) {
+            splitRule.setNote(request.getNote());
         }
 
         SplitRule savedRule = splitRuleRepository.save(splitRule);

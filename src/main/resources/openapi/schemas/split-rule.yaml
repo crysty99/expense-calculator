@@ -30,6 +30,19 @@ SplitRuleCreateDTO:
       type: string
       maxLength: 1000
 
+SplitRuleUpdateDTO:
+  type: object
+  properties:
+    participantIds:
+      type: array
+      minItems: 1
+      items:
+        type: integer
+        format: int64
+    note:
+      type: string
+      maxLength: 1000
+
 SplitRuleViewDTO:
   type: object
   properties:

@@ -46,7 +46,7 @@ public class EventService {
 
     @Transactional(readOnly = true)
     public EventViewDTOPage searchEvents(EventSearchDTO searchDTO, Integer page, Integer size) {
-        // Simplu pentru primul pas. Putem adăuga Specification după ce stabilim filtrele.
+
         List<EventViewDTO> content = eventRepository.findAll().stream()
                 .filter(event -> searchDTO == null || searchDTO.getStatus() == null || event.getStatus() == searchDTO.getStatus())
                 .filter(event -> searchDTO == null || searchDTO.getName() == null || event.getName().toLowerCase().contains(searchDTO.getName().toLowerCase()))

@@ -49,6 +49,39 @@ listSplitRulesByEvent:
       "500":
         $ref: '../responses/common.yaml#/InternalServerError'
 
+updateSplitRule:
+  patch:
+    tags: [SplitRuleManagement]
+    operationId: updateSplitRule
+    parameters:
+      - name: id
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../schemas/split-rule.yaml#/SplitRuleUpdateDTO'
+    responses:
+      "200":
+        description: Split rule updated
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/split-rule.yaml#/SplitRuleViewDTO'
+      "400":
+        $ref: '../responses/common.yaml#/BadRequest'
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "409":
+        $ref: '../responses/common.yaml#/Conflict'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'
+
 deleteSplitRule:
   delete:
     tags: [SplitRuleManagement]
