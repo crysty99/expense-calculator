@@ -2,7 +2,6 @@ SplitRuleCreateDTO:
   type: object
   required:
     - eventId
-    - targetExpenseId
     - ruleType
     - targetType
     - splitMethod
@@ -14,6 +13,11 @@ SplitRuleCreateDTO:
     targetExpenseId:
       type: integer
       format: int64
+      description: Required when targetType is EXPENSE.
+    targetExpenseItemId:
+      type: integer
+      format: int64
+      description: Required when targetType is ITEM.
     ruleType:
       $ref: './split.yaml#/SplitRuleType'
     targetType:
@@ -56,6 +60,11 @@ SplitRuleViewDTO:
       type: integer
       format: int64
     targetExpenseTitle:
+      type: string
+    targetExpenseItemId:
+      type: integer
+      format: int64
+    targetExpenseItemName:
       type: string
     ruleType:
       $ref: './split.yaml#/SplitRuleType'

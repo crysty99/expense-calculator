@@ -22,6 +22,11 @@ public final class SplitRuleMapper {
             dto.setTargetExpenseTitle(splitRule.getTargetExpense().getTitle());
         }
 
+        if (splitRule.getTargetExpenseItem() != null) {
+            dto.setTargetExpenseItemId(splitRule.getTargetExpenseItem().getId());
+            dto.setTargetExpenseItemName(splitRule.getTargetExpenseItem().getName());
+        }
+
         dto.setRuleType(splitRule.getRuleType());
         dto.setTargetType(splitRule.getTargetType());
         dto.setSplitMethod(splitRule.getSplitMethod());

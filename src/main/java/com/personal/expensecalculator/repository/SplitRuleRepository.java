@@ -33,13 +33,15 @@ public interface SplitRuleRepository extends JpaRepository<SplitRule, Long> {
     );
 
     @Query("""
-            select distinct sr
-            from SplitRule sr
-            left join fetch sr.participants srp
-            left join fetch srp.participant
-            where sr.event.id = :eventId
-              and sr.active = true
-            """)
+        select distinct sr
+        from SplitRule sr
+        left join fetch sr.participants srp
+        left join fetch srp.participant
+        left join fetch sr.targetExpense
+        left join fetch sr.targetExpenseItem
+        where sr.event.id = :eventId
+          and sr.active = true
+        """)
     List<SplitRule> findAllActiveByEventIdWithParticipants(Long eventId);
 
     @Query("""
@@ -56,6 +58,20 @@ public interface SplitRuleRepository extends JpaRepository<SplitRule, Long> {
     Optional<SplitRule> findActiveExpenseRuleWithParticipants(
             Long eventId,
             Long expenseId,
+            SplitRuleType ruleType,
+            SplitTargetType targetType
+    );
+
+    Optional<SplitRule> findByEventIdAndTargetExpenseItemIdAndRuleTypeAndTargetTypeAndActiveTrue(
+            Long eventId,
+            Long targetExpenseItemId,
+            SplitRuleType ruleType,
+            SplitTargetType targetType
+    );
+
+    boolean existsByEventIdAndTargetExpenseItemIdAndRuleTypeAndTargetTypeAndActiveTrue(
+            Long eventId,
+            Long targetExpenseItemId,
             SplitRuleType ruleType,
             SplitTargetType targetType
     );
