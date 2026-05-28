@@ -9,12 +9,11 @@ import com.personal.expensecalculator.model.Participant;
 import com.personal.expensecalculator.model.SplitRule;
 import com.personal.expensecalculator.repository.SplitRuleRepository;
 import com.personal.expensecalculator.util.SplitRuleMapper;
-import com.personal.generated.model.SplitMethod;
+import com.personal.expensecalculator.util.SplitRuleValidator;
 import com.personal.generated.model.SplitRuleCreateDTO;
 import com.personal.generated.model.SplitRuleType;
 import com.personal.generated.model.SplitRuleUpdateDTO;
 import com.personal.generated.model.SplitRuleViewDTO;
-import com.personal.generated.model.SplitTargetType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,9 +32,10 @@ public class SplitRuleService {
     private final ExpenseService expenseService;
     private final ExpenseItemService expenseItemService;
     private final ParticipantService participantService;
+    private final SplitRuleValidator splitRuleValidator;
 
     public SplitRuleViewDTO createSplitRule(SplitRuleCreateDTO request) {
-        validateCreateRequest(request);
+        splitRuleValidator.validateCreateRequest(request);
 
         Event event = eventService.getEventEntityById(request.getEventId());
 
@@ -56,6 +56,8 @@ public class SplitRuleService {
     }
 
     public SplitRuleViewDTO updateSplitRule(Long id, SplitRuleUpdateDTO request) {
+        splitRuleValidator.validateUpdateRequest(request);
+
         SplitRule splitRule = splitRuleRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Split rule not found with id: " + id));
 
@@ -64,10 +66,6 @@ public class SplitRuleService {
         }
 
         if (request.getParticipantIds() != null) {
-            if (request.getParticipantIds().isEmpty()) {
-                throw new BusinessException("At least one participant is required.");
-            }
-
             splitRule.clearParticipants();
             applyParticipants(request.getParticipantIds(), splitRule.getEvent().getId(), splitRule);
         }
@@ -98,54 +96,6 @@ public class SplitRuleService {
         splitRuleRepository.save(splitRule);
 
         return true;
-    }
-
-    private void validateCreateRequest(SplitRuleCreateDTO request) {
-        if (request.getEventId() == null) {
-            throw new BusinessException("Event id is required.");
-        }
-
-        if (request.getRuleType() == null) {
-            throw new BusinessException("Split rule type is required.");
-        }
-
-        if (request.getTargetType() == null) {
-            throw new BusinessException("Split target type is required.");
-        }
-
-        if (request.getSplitMethod() == null) {
-            throw new BusinessException("Split method is required.");
-        }
-
-        if (request.getParticipantIds() == null || request.getParticipantIds().isEmpty()) {
-            throw new BusinessException("At least one participant is required.");
-        }
-
-        if (request.getSplitMethod() != SplitMethod.EQUAL) {
-            throw new BusinessException("Only EQUAL split method is supported for now.");
-        }
-
-        if (request.getRuleType() == SplitRuleType.EXPENSE_SPLIT) {
-            if (request.getTargetType() != SplitTargetType.EXPENSE) {
-                throw new BusinessException("EXPENSE_SPLIT must target EXPENSE.");
-            }
-            if (request.getTargetExpenseId() == null) {
-                throw new BusinessException("Target expense id is required for EXPENSE_SPLIT.");
-            }
-            return;
-        }
-
-        if (request.getRuleType() == SplitRuleType.ITEM_SPLIT) {
-            if (request.getTargetType() != SplitTargetType.ITEM) {
-                throw new BusinessException("ITEM_SPLIT must target ITEM.");
-            }
-            if (request.getTargetExpenseItemId() == null) {
-                throw new BusinessException("Target expense item id is required for ITEM_SPLIT.");
-            }
-            return;
-        }
-
-        throw new BusinessException("Only EXPENSE_SPLIT and ITEM_SPLIT rules are supported for now.");
     }
 
     private void applyTarget(SplitRuleCreateDTO request, Event event, SplitRule splitRule) {
