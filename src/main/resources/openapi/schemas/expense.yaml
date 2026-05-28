@@ -51,3 +51,4 @@ ExpenseViewDTO:
     amount: { type: number }
     category: { $ref: '#/ExpenseCategory' }
     items: { type: array, items: { $ref: '#/ExpenseItemDTO' } }
+    payments: { type: array, items: { $ref: './expense-payment.yaml#/ExpensePaymentViewDTO' } }

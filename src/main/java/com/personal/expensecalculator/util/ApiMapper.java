@@ -3,9 +3,11 @@ package com.personal.expensecalculator.util;
 import com.personal.expensecalculator.model.Event;
 import com.personal.expensecalculator.model.Expense;
 import com.personal.expensecalculator.model.ExpenseItem;
+import com.personal.expensecalculator.model.ExpensePayment;
 import com.personal.expensecalculator.model.Participant;
 import com.personal.generated.model.EventViewDTO;
 import com.personal.generated.model.ExpenseItemDTO;
+import com.personal.generated.model.ExpensePaymentViewDTO;
 import com.personal.generated.model.ExpenseViewDTO;
 import com.personal.generated.model.ParticipantViewDTO;
 
@@ -50,6 +52,12 @@ public final class ApiMapper {
                 .map(ApiMapper::toExpenseItemDTO)
                 .toList();
 
+        List<ExpensePaymentViewDTO> payments = expense.getPayments() == null
+                ? List.of()
+                : expense.getPayments().stream()
+                .map(ApiMapper::toExpensePaymentViewDTO)
+                .toList();
+
         ExpenseViewDTO dto = new ExpenseViewDTO();
 
         dto.setId(expense.getId());
@@ -58,6 +66,7 @@ public final class ApiMapper {
         dto.setAmount(expense.getAmount());
         dto.setCategory(expense.getCategory());
         dto.setItems(items);
+        dto.setPayments(payments);
 
         return dto;
     }
@@ -71,6 +80,19 @@ public final class ApiMapper {
         dto.setUnitPrice(item.getUnitPrice());
         dto.setAmount(item.getAmount());
         dto.setCategory(item.getCategory());
+
+        return dto;
+    }
+
+    public static ExpensePaymentViewDTO toExpensePaymentViewDTO(ExpensePayment payment) {
+        ExpensePaymentViewDTO dto = new ExpensePaymentViewDTO();
+
+        dto.setId(payment.getId());
+        dto.setExpenseId(payment.getExpense().getId());
+        dto.setPaidByParticipantId(payment.getPaidByParticipant().getId());
+        dto.setPaidByParticipantName(payment.getPaidByParticipant().getDisplayName());
+        dto.setAmount(payment.getAmount());
+        dto.setNote(payment.getNote());
 
         return dto;
     }

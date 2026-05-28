@@ -1,0 +1,48 @@
+setExpensePayments:
+  put:
+    tags: [ExpensePaymentManagement]
+    operationId: setExpensePayments
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../schemas/expense-payment.yaml#/SetExpensePaymentsDTO'
+    responses:
+      "200":
+        description: Expense payments replaced
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '../schemas/expense-payment.yaml#/ExpensePaymentViewDTO'
+      "400":
+        $ref: '../responses/common.yaml#/BadRequest'
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'
+
+listExpensePaymentsByExpense:
+  get:
+    tags: [ExpensePaymentManagement]
+    operationId: listExpensePaymentsByExpense
+    parameters:
+      - name: expenseId
+        in: query
+        required: true
+        schema: { type: integer, format: int64 }
+    responses:
+      "200":
+        description: Expense payments found
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '../schemas/expense-payment.yaml#/ExpensePaymentViewDTO'
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'
