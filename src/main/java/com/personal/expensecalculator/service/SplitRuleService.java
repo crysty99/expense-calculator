@@ -3,7 +3,6 @@ package com.personal.expensecalculator.service;
 import com.personal.expensecalculator.exceptions.BusinessException;
 import com.personal.expensecalculator.exceptions.ResourceNotFoundException;
 import com.personal.expensecalculator.model.Event;
-import com.personal.expensecalculator.model.Participant;
 import com.personal.expensecalculator.model.SplitRule;
 import com.personal.expensecalculator.repository.SplitRuleRepository;
 import com.personal.expensecalculator.util.SplitRuleMapper;
@@ -15,9 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -26,9 +23,9 @@ public class SplitRuleService {
 
     private final SplitRuleRepository splitRuleRepository;
     private final EventService eventService;
-    private final ParticipantService participantService;
     private final SplitRuleValidator splitRuleValidator;
     private final SplitRuleTargetResolver splitRuleTargetResolver;
+    private final SplitRuleParticipantResolver splitRuleParticipantResolver;
 
     public SplitRuleViewDTO createSplitRule(SplitRuleCreateDTO request) {
         splitRuleValidator.validateCreateRequest(request);
@@ -37,7 +34,7 @@ public class SplitRuleService {
         SplitRule splitRule = createBaseRule(request, event);
 
         splitRuleTargetResolver.applyTarget(request, event, splitRule);
-        applyParticipants(request.getParticipantIds(), event.getId(), splitRule);
+        splitRuleParticipantResolver.applyParticipants(request.getParticipantIds(), event.getId(), splitRule);
 
         SplitRule savedRule = splitRuleRepository.save(splitRule);
 
@@ -56,7 +53,11 @@ public class SplitRuleService {
 
         if (request.getParticipantIds() != null) {
             splitRule.clearParticipants();
-            applyParticipants(request.getParticipantIds(), splitRule.getEvent().getId(), splitRule);
+            splitRuleParticipantResolver.applyParticipants(
+                    request.getParticipantIds(),
+                    splitRule.getEvent().getId(),
+                    splitRule
+            );
         }
 
         if (request.getNote() != null) {
@@ -97,29 +98,5 @@ public class SplitRuleService {
         splitRule.setNote(request.getNote());
 
         return splitRule;
-    }
-
-    private void applyParticipants(List<Long> participantIds, Long eventId, SplitRule splitRule) {
-        Set<Long> uniqueParticipantIds = new LinkedHashSet<>(participantIds);
-
-        for (Long participantId : uniqueParticipantIds) {
-            Participant participant = participantService.getParticipantEntityById(participantId);
-            validateParticipantBelongsToEvent(participant, eventId);
-            validateParticipantIsActive(participant);
-
-            splitRule.addParticipant(participant);
-        }
-    }
-
-    private void validateParticipantBelongsToEvent(Participant participant, Long eventId) {
-        if (!participant.getEvent().getId().equals(eventId)) {
-            throw new BusinessException("Participant does not belong to the provided event: " + participant.getDisplayName());
-        }
-    }
-
-    private void validateParticipantIsActive(Participant participant) {
-        if (!participant.isActive()) {
-            throw new BusinessException("Participant is inactive: " + participant.getDisplayName());
-        }
     }
 }
