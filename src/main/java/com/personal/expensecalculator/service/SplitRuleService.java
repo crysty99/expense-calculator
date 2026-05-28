@@ -3,15 +3,12 @@ package com.personal.expensecalculator.service;
 import com.personal.expensecalculator.exceptions.BusinessException;
 import com.personal.expensecalculator.exceptions.ResourceNotFoundException;
 import com.personal.expensecalculator.model.Event;
-import com.personal.expensecalculator.model.Expense;
-import com.personal.expensecalculator.model.ExpenseItem;
 import com.personal.expensecalculator.model.Participant;
 import com.personal.expensecalculator.model.SplitRule;
 import com.personal.expensecalculator.repository.SplitRuleRepository;
 import com.personal.expensecalculator.util.SplitRuleMapper;
 import com.personal.expensecalculator.util.SplitRuleValidator;
 import com.personal.generated.model.SplitRuleCreateDTO;
-import com.personal.generated.model.SplitRuleType;
 import com.personal.generated.model.SplitRuleUpdateDTO;
 import com.personal.generated.model.SplitRuleViewDTO;
 import lombok.RequiredArgsConstructor;
@@ -29,25 +26,17 @@ public class SplitRuleService {
 
     private final SplitRuleRepository splitRuleRepository;
     private final EventService eventService;
-    private final ExpenseService expenseService;
-    private final ExpenseItemService expenseItemService;
     private final ParticipantService participantService;
     private final SplitRuleValidator splitRuleValidator;
+    private final SplitRuleTargetResolver splitRuleTargetResolver;
 
     public SplitRuleViewDTO createSplitRule(SplitRuleCreateDTO request) {
         splitRuleValidator.validateCreateRequest(request);
 
         Event event = eventService.getEventEntityById(request.getEventId());
+        SplitRule splitRule = createBaseRule(request, event);
 
-        SplitRule splitRule = new SplitRule();
-        splitRule.setEvent(event);
-        splitRule.setRuleType(request.getRuleType());
-        splitRule.setTargetType(request.getTargetType());
-        splitRule.setSplitMethod(request.getSplitMethod());
-        splitRule.setActive(true);
-        splitRule.setNote(request.getNote());
-
-        applyTarget(request, event, splitRule);
+        splitRuleTargetResolver.applyTarget(request, event, splitRule);
         applyParticipants(request.getParticipantIds(), event.getId(), splitRule);
 
         SplitRule savedRule = splitRuleRepository.save(splitRule);
@@ -98,39 +87,16 @@ public class SplitRuleService {
         return true;
     }
 
-    private void applyTarget(SplitRuleCreateDTO request, Event event, SplitRule splitRule) {
-        if (request.getRuleType() == SplitRuleType.EXPENSE_SPLIT) {
-            Expense expense = expenseService.getExpenseEntityById(request.getTargetExpenseId());
-            validateExpenseBelongsToEvent(expense, event.getId());
+    private SplitRule createBaseRule(SplitRuleCreateDTO request, Event event) {
+        SplitRule splitRule = new SplitRule();
+        splitRule.setEvent(event);
+        splitRule.setRuleType(request.getRuleType());
+        splitRule.setTargetType(request.getTargetType());
+        splitRule.setSplitMethod(request.getSplitMethod());
+        splitRule.setActive(true);
+        splitRule.setNote(request.getNote());
 
-            if (splitRuleRepository.existsByEventIdAndTargetExpenseIdAndRuleTypeAndTargetTypeAndActiveTrue(
-                    event.getId(),
-                    expense.getId(),
-                    request.getRuleType(),
-                    request.getTargetType()
-            )) {
-                throw new BusinessException("An active split rule already exists for this expense.");
-            }
-
-            splitRule.setTargetExpense(expense);
-            return;
-        }
-
-        if (request.getRuleType() == SplitRuleType.ITEM_SPLIT) {
-            ExpenseItem item = expenseItemService.getExpenseItemEntityById(request.getTargetExpenseItemId());
-            validateExpenseItemBelongsToEvent(item, event.getId());
-
-            if (splitRuleRepository.existsByEventIdAndTargetExpenseItemIdAndRuleTypeAndTargetTypeAndActiveTrue(
-                    event.getId(),
-                    item.getId(),
-                    request.getRuleType(),
-                    request.getTargetType()
-            )) {
-                throw new BusinessException("An active split rule already exists for this expense item.");
-            }
-
-            splitRule.setTargetExpenseItem(item);
-        }
+        return splitRule;
     }
 
     private void applyParticipants(List<Long> participantIds, Long eventId, SplitRule splitRule) {
@@ -142,18 +108,6 @@ public class SplitRuleService {
             validateParticipantIsActive(participant);
 
             splitRule.addParticipant(participant);
-        }
-    }
-
-    private void validateExpenseBelongsToEvent(Expense expense, Long eventId) {
-        if (!expense.getEvent().getId().equals(eventId)) {
-            throw new BusinessException("Target expense does not belong to the provided event.");
-        }
-    }
-
-    private void validateExpenseItemBelongsToEvent(ExpenseItem item, Long eventId) {
-        if (!item.getExpense().getEvent().getId().equals(eventId)) {
-            throw new BusinessException("Target expense item does not belong to the provided event.");
         }
     }
 
