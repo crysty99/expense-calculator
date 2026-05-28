@@ -1,6 +1,8 @@
 package com.personal.expensecalculator.service;
 
 import com.personal.expensecalculator.dto.BalanceCalculationDTO;
+import com.personal.expensecalculator.dto.CostAllocationDTO;
+import com.personal.expensecalculator.dto.CostAllocationSourceType;
 import com.personal.expensecalculator.exceptions.BusinessException;
 import com.personal.expensecalculator.model.Expense;
 import com.personal.expensecalculator.model.ExpenseItem;
@@ -25,6 +27,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -86,37 +89,32 @@ public class SplitService {
         Map<Long, SplitRule> expenseRulesByExpenseId = loadExpenseSplitRulesByExpenseId(activeRules);
         Map<Long, SplitRule> itemRulesByItemId = loadItemSplitRulesByItemId(activeRules);
 
+        List<CostAllocationDTO> costAllocations = new ArrayList<>();
+
         for (Expense expense : expenses) {
             validateExpenseForSplit(expense);
             validateExpensePayments(expense, balances);
             addPaidAmounts(expense, balances);
 
             if (hasItems(expense)) {
-                allocateExpenseItems(
+                costAllocations.addAll(resolveExpenseItemAllocations(
                         expense,
                         activeParticipants,
                         activeParticipantsById,
-                        balances,
                         expenseRulesByExpenseId,
                         itemRulesByItemId
-                );
+                ));
             } else {
-                SplitResolution resolution = resolveExpenseSplit(
+                costAllocations.addAll(resolveExpenseAllocation(
                         expense,
                         activeParticipants,
                         activeParticipantsById,
                         expenseRulesByExpenseId
-                );
-
-                allocateAmount(
-                        expense.getTitle(),
-                        expense.getAmount(),
-                        resolution.participants(),
-                        resolution.rule(),
-                        balances
-                );
+                ));
             }
         }
+
+        applyCostAllocations(costAllocations, balances);
 
         return balances.values().stream()
                 .map(MutableBalance::toCalculationDTO)
@@ -238,14 +236,15 @@ public class SplitService {
                 ));
     }
 
-    private void allocateExpenseItems(
+    private List<CostAllocationDTO> resolveExpenseItemAllocations(
             Expense expense,
             List<Participant> defaultActiveParticipants,
             Map<Long, Participant> activeParticipantsById,
-            Map<Long, MutableBalance> balances,
             Map<Long, SplitRule> expenseRulesByExpenseId,
             Map<Long, SplitRule> itemRulesByItemId
     ) {
+        List<CostAllocationDTO> allocations = new ArrayList<>();
+
         for (ExpenseItem item : expense.getItems()) {
             validateExpenseItemForSplit(item, expense);
 
@@ -258,14 +257,40 @@ public class SplitService {
                     itemRulesByItemId
             );
 
-            allocateAmount(
+            allocations.addAll(allocateAmount(
+                    item.getId(),
                     item.getName(),
+                    CostAllocationSourceType.ITEM,
                     item.getAmount(),
                     resolution.participants(),
-                    resolution.rule(),
-                    balances
-            );
+                    resolution.rule()
+            ));
         }
+
+        return allocations;
+    }
+
+    private List<CostAllocationDTO> resolveExpenseAllocation(
+            Expense expense,
+            List<Participant> defaultActiveParticipants,
+            Map<Long, Participant> activeParticipantsById,
+            Map<Long, SplitRule> expenseRulesByExpenseId
+    ) {
+        SplitResolution resolution = resolveExpenseSplit(
+                expense,
+                defaultActiveParticipants,
+                activeParticipantsById,
+                expenseRulesByExpenseId
+        );
+
+        return allocateAmount(
+                expense.getId(),
+                expense.getTitle(),
+                CostAllocationSourceType.EXPENSE,
+                expense.getAmount(),
+                resolution.participants(),
+                resolution.rule()
+        );
     }
 
     private void validateExpenseItemForSplit(ExpenseItem item, Expense expense) {
@@ -358,12 +383,13 @@ public class SplitService {
         return participantsFromRule;
     }
 
-    private void allocateAmount(
+    private List<CostAllocationDTO> allocateAmount(
+            Long sourceId,
             String sourceName,
+            CostAllocationSourceType sourceType,
             BigDecimal amount,
             List<Participant> splitParticipants,
-            SplitRule rule,
-            Map<Long, MutableBalance> balances
+            SplitRule rule
     ) {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new BusinessException("Amount must be greater than zero for: " + sourceName);
@@ -379,17 +405,37 @@ public class SplitService {
                 rule
         );
 
+        List<CostAllocationDTO> allocations = new ArrayList<>();
+
         for (int i = 0; i < splitParticipants.size(); i++) {
             Participant participant = splitParticipants.get(i);
             BigDecimal share = shares.get(i);
 
-            MutableBalance participantBalance = balances.get(participant.getId());
+            allocations.add(new CostAllocationDTO(
+                    participant.getId(),
+                    participant.getDisplayName(),
+                    sourceId,
+                    sourceName,
+                    sourceType,
+                    share
+            ));
+        }
+
+        return allocations;
+    }
+
+    private void applyCostAllocations(
+            List<CostAllocationDTO> costAllocations,
+            Map<Long, MutableBalance> balances
+    ) {
+        for (CostAllocationDTO allocation : costAllocations) {
+            MutableBalance participantBalance = balances.get(allocation.participantId());
 
             if (participantBalance == null) {
-                throw new BusinessException("Split participant is not active: " + participant.getDisplayName());
+                throw new BusinessException("Cost allocation participant is not active: " + allocation.participantName());
             }
 
-            participantBalance.addOwed(share);
+            participantBalance.addOwed(allocation.amount());
         }
     }
 
