@@ -15,7 +15,6 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
             select distinct e
             from Expense e
             left join fetch e.items
-            left join fetch e.paidByParticipant
             where e.event.id = :eventId
             """)
     List<Expense> findAllByEventIdWithItems(Long eventId);
@@ -26,7 +25,6 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
             left join fetch e.items
             left join fetch e.payments p
             left join fetch p.paidByParticipant
-            left join fetch e.paidByParticipant
             where e.event.id = :eventId
             """)
     List<Expense> findAllByEventIdWithItemsAndPayments(Long eventId);

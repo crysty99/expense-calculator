@@ -45,13 +45,6 @@ public class Expense {
     @JoinColumn(name = "event_id", nullable = false)
     private Event event;
 
-    /**
-     * Temporar pentru compatibilitate
-     */
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "paid_by_participant_id")
-    private Participant paidByParticipant;
-
     @OneToMany(mappedBy = "expense", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ExpenseItem> items = new ArrayList<>();
 

@@ -4,6 +4,7 @@ import com.personal.expensecalculator.dto.BalanceCalculationDTO;
 import com.personal.expensecalculator.exceptions.BusinessException;
 import com.personal.expensecalculator.model.Expense;
 import com.personal.expensecalculator.model.ExpenseItem;
+import com.personal.expensecalculator.model.ExpensePayment;
 import com.personal.expensecalculator.model.Participant;
 import com.personal.expensecalculator.model.SplitRule;
 import com.personal.expensecalculator.model.SplitRuleParticipant;
@@ -80,7 +81,7 @@ public class SplitService {
             throw new BusinessException("Cannot calculate split without active participants.");
         }
 
-        List<Expense> expenses = expenseRepository.findAllByEventIdWithItems(eventId);
+        List<Expense> expenses = expenseRepository.findAllByEventIdWithItemsAndPayments(eventId);
 
         Map<Long, MutableBalance> balances = initializeBalances(activeParticipants);
         Map<Long, Participant> activeParticipantsById = activeParticipants.stream()
@@ -92,10 +93,10 @@ public class SplitService {
         Map<Long, SplitRule> itemRulesByItemId = loadItemSplitRulesByItemId(activeRules);
 
         for (Expense expense : expenses) {
-            validateExpenseForSplit(expense, balances);
+            validateExpenseForSplit(expense);
+            validateExpensePayments(expense, balances);
 
-            Long payerId = expense.getPaidByParticipant().getId();
-            balances.get(payerId).addPaid(expense.getAmount());
+            addPaidAmounts(expense, balances);
 
             if (hasItems(expense)) {
                 allocateExpenseItems(
@@ -143,6 +144,60 @@ public class SplitService {
 
     private boolean hasItems(Expense expense) {
         return expense.getItems() != null && !expense.getItems().isEmpty();
+    }
+
+    private void addPaidAmounts(Expense expense, Map<Long, MutableBalance> balances) {
+        for (ExpensePayment payment : expense.getPayments()) {
+            Long payerId = payment.getPaidByParticipant().getId();
+
+            MutableBalance payerBalance = balances.get(payerId);
+            if (payerBalance == null) {
+                throw new BusinessException(
+                        "Expense payment participant is not active: "
+                                + payment.getPaidByParticipant().getDisplayName()
+                );
+            }
+
+            payerBalance.addPaid(payment.getAmount());
+        }
+    }
+
+    private void validateExpensePayments(Expense expense, Map<Long, MutableBalance> balances) {
+        if (expense.getPayments() == null || expense.getPayments().isEmpty()) {
+            throw new BusinessException("Expense has no payments: " + expense.getTitle());
+        }
+
+        BigDecimal paymentsTotal = expense.getPayments().stream()
+                .map(ExpensePayment::getAmount)
+                .reduce(MoneyUtils.zero(), BigDecimal::add);
+
+        if (MoneyUtils.normalize(paymentsTotal).compareTo(MoneyUtils.normalize(expense.getAmount())) != 0) {
+            throw new BusinessException(
+                    "Expense payments total does not match expense amount for "
+                            + expense.getTitle()
+                            + ". Expected: "
+                            + MoneyUtils.normalize(expense.getAmount())
+                            + ", actual: "
+                            + MoneyUtils.normalize(paymentsTotal)
+            );
+        }
+
+        for (ExpensePayment payment : expense.getPayments()) {
+            if (payment.getPaidByParticipant() == null) {
+                throw new BusinessException("Expense payment has no participant for: " + expense.getTitle());
+            }
+
+            if (!balances.containsKey(payment.getPaidByParticipant().getId())) {
+                throw new BusinessException(
+                        "Expense payment participant is not active: "
+                                + payment.getPaidByParticipant().getDisplayName()
+                );
+            }
+
+            if (payment.getAmount() == null || payment.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new BusinessException("Expense payment amount must be greater than zero for: " + expense.getTitle());
+            }
+        }
     }
 
     private Map<Long, SplitRule> loadExpenseSplitRulesByExpenseId(List<SplitRule> activeRules) {
@@ -335,20 +390,7 @@ public class SplitService {
         }
     }
 
-    private void validateExpenseForSplit(Expense expense, Map<Long, MutableBalance> balances) {
-        if (expense.getPaidByParticipant() == null) {
-            throw new BusinessException("Expense has no payer: " + expense.getTitle());
-        }
-
-        Long payerId = expense.getPaidByParticipant().getId();
-
-        if (!balances.containsKey(payerId)) {
-            throw new BusinessException(
-                    "Expense payer is not an active participant: "
-                            + expense.getPaidByParticipant().getDisplayName()
-            );
-        }
-
+    private void validateExpenseForSplit(Expense expense) {
         if (expense.getAmount() == null || expense.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new BusinessException("Expense amount must be greater than zero: " + expense.getTitle());
         }
@@ -484,7 +526,7 @@ public class SplitService {
         }
 
         private void subtract(BigDecimal amount) {
-            remaining = MoneyUtils.normalize(remaining.subtract(MoneyUtils.normalize(amount)));
+            remaining = MoneyUtils.normalize(remaining.subtract(amount));
         }
 
         private boolean isSettled() {
