@@ -2,18 +2,17 @@ package com.personal.expensecalculator.service;
 
 import com.personal.expensecalculator.exceptions.BusinessException;
 import com.personal.expensecalculator.exceptions.ResourceNotFoundException;
+import com.personal.expensecalculator.model.Event;
+import com.personal.expensecalculator.model.Expense;
+import com.personal.expensecalculator.model.ExpenseItem;
+import com.personal.expensecalculator.repository.ExpenseRepository;
+import com.personal.expensecalculator.util.ApiMapper;
 import com.personal.expensecalculator.util.MoneyUtils;
 import com.personal.generated.model.ExpenseCategory;
 import com.personal.generated.model.ExpenseCreateDTO;
 import com.personal.generated.model.ExpenseItemDTO;
 import com.personal.generated.model.ExpenseUpdateDTO;
 import com.personal.generated.model.ExpenseViewDTO;
-import com.personal.expensecalculator.model.Event;
-import com.personal.expensecalculator.model.Expense;
-import com.personal.expensecalculator.model.ExpenseItem;
-import com.personal.expensecalculator.model.Participant;
-import com.personal.expensecalculator.repository.ExpenseRepository;
-import com.personal.expensecalculator.util.ApiMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,25 +27,18 @@ public class ExpenseService {
 
     private final ExpenseRepository expenseRepository;
     private final EventService eventService;
-    private final ParticipantService participantService;
 
     public ExpenseViewDTO createExpense(ExpenseCreateDTO request) {
         Event event = eventService.getEventEntityById(request.getEventId());
-        Participant paidBy = participantService.getParticipantEntityById(request.getPaidByParticipantId());
-
-        validateParticipantBelongsToEvent(paidBy, event.getId());
 
         Expense expense = new Expense();
         expense.setEvent(event);
-        expense.setPaidByParticipant(paidBy);
         expense.setTitle(request.getTitle());
         expense.setCategory(request.getCategory() == null ? ExpenseCategory.OTHER : request.getCategory());
 
         if (hasItems(request.getItems())) {
             request.getItems().forEach(itemDTO -> expense.getItems().add(toExpenseItem(itemDTO, expense)));
-
-            BigDecimal calculatedAmount = calculateItemsTotal(expense.getItems());
-            expense.setAmount(calculatedAmount);
+            expense.setAmount(calculateItemsTotal(expense.getItems()));
         } else {
             if (request.getAmount() == null) {
                 throw new BusinessException("Amount is required when expense has no items.");
@@ -61,12 +53,6 @@ public class ExpenseService {
     public ExpenseViewDTO updateExpense(Long id, ExpenseUpdateDTO request) {
         Expense expense = getExpenseEntityById(id);
 
-        if (request.getPaidByParticipantId() != null) {
-            Participant paidBy = participantService.getParticipantEntityById(request.getPaidByParticipantId());
-            validateParticipantBelongsToEvent(paidBy, expense.getEvent().getId());
-            expense.setPaidByParticipant(paidBy);
-        }
-
         if (request.getTitle() != null) {
             expense.setTitle(request.getTitle());
         }
@@ -77,6 +63,7 @@ public class ExpenseService {
 
         if (request.getItems() != null) {
             expense.getItems().clear();
+
             request.getItems().forEach(itemDTO -> expense.getItems().add(toExpenseItem(itemDTO, expense)));
 
             if (!expense.getItems().isEmpty()) {
@@ -88,8 +75,10 @@ public class ExpenseService {
 
                 expense.setAmount(MoneyUtils.requirePositive(request.getAmount(), "Expense amount"));
             }
-        } else if (request.getAmount() != null) {
+        } else if (request.getAmount() != null && expense.getItems().isEmpty()) {
             expense.setAmount(MoneyUtils.requirePositive(request.getAmount(), "Expense amount"));
+        } else if (request.getAmount() != null) {
+            throw new BusinessException("Expense amount is calculated from items and cannot be updated manually while items exist.");
         }
 
         return ApiMapper.toExpenseViewDTO(expenseRepository.save(expense));
@@ -105,7 +94,7 @@ public class ExpenseService {
     public List<ExpenseViewDTO> listExpensesByEvent(Long eventId) {
         eventService.getEventEntityById(eventId);
 
-        return expenseRepository.findAllByEventId(eventId).stream()
+        return expenseRepository.findAllByEventIdWithItems(eventId).stream()
                 .map(ApiMapper::toExpenseViewDTO)
                 .toList();
     }
@@ -124,11 +113,9 @@ public class ExpenseService {
         item.setName(itemDTO.getName());
         item.setQuantity(itemDTO.getQuantity() == null ? BigDecimal.ONE : itemDTO.getQuantity());
         item.setUnitPrice(MoneyUtils.normalize(itemDTO.getUnitPrice()));
-
-        BigDecimal calculatedItemAmount = MoneyUtils.multiplyMoney(item.getQuantity(), item.getUnitPrice());
-        item.setAmount(calculatedItemAmount);
-
+        item.setAmount(MoneyUtils.multiplyMoney(item.getQuantity(), item.getUnitPrice()));
         item.setCategory(itemDTO.getCategory() == null ? expense.getCategory() : itemDTO.getCategory());
+
         return item;
     }
 
@@ -153,17 +140,10 @@ public class ExpenseService {
     private BigDecimal calculateItemsTotal(List<ExpenseItem> items) {
         return items.stream()
                 .map(ExpenseItem::getAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add)
-                .setScale(2, java.math.RoundingMode.HALF_UP);
+                .reduce(MoneyUtils.zero(), BigDecimal::add);
     }
 
     private boolean hasItems(List<ExpenseItemDTO> items) {
         return items != null && !items.isEmpty();
-    }
-
-    private void validateParticipantBelongsToEvent(Participant participant, Long eventId) {
-        if (!participant.getEvent().getId().equals(eventId)) {
-            throw new BusinessException("Paid by participant does not belong to event.");
-        }
     }
 }

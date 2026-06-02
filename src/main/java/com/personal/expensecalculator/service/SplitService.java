@@ -1,15 +1,19 @@
 package com.personal.expensecalculator.service;
 
 import com.personal.expensecalculator.dto.BalanceCalculationDTO;
+import com.personal.expensecalculator.dto.CostAllocationDTO;
+import com.personal.expensecalculator.dto.CostAllocationSourceType;
 import com.personal.expensecalculator.exceptions.BusinessException;
 import com.personal.expensecalculator.model.Expense;
 import com.personal.expensecalculator.model.ExpenseItem;
+import com.personal.expensecalculator.model.ExpensePayment;
 import com.personal.expensecalculator.model.Participant;
 import com.personal.expensecalculator.model.SplitRule;
 import com.personal.expensecalculator.model.SplitRuleParticipant;
 import com.personal.expensecalculator.repository.ExpenseRepository;
 import com.personal.expensecalculator.repository.ParticipantRepository;
 import com.personal.expensecalculator.repository.SplitRuleRepository;
+import com.personal.expensecalculator.service.split.SplitAllocationStrategyResolver;
 import com.personal.expensecalculator.util.MoneyUtils;
 import com.personal.generated.model.PersonBalanceDTO;
 import com.personal.generated.model.SettlementTransactionDTO;
@@ -24,7 +28,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +43,8 @@ public class SplitService {
     private final ExpenseRepository expenseRepository;
     private final SplitRuleRepository splitRuleRepository;
     private final EventService eventService;
+    private final SplitAllocationStrategyResolver splitAllocationStrategyResolver;
+    private final SettlementService settlementService;
 
     public SplitPreviewDTO previewSplit(Long eventId, Long draftPlanId) {
         List<BalanceCalculationDTO> balances = calculateBalances(eventId);
@@ -55,15 +60,9 @@ public class SplitService {
         return response;
     }
 
-    public List<PersonBalanceDTO> getEventBalances(Long eventId) {
-        return calculateBalances(eventId).stream()
-                .map(this::toPersonBalanceDTO)
-                .toList();
-    }
-
     public SettlementViewDTO getSettlementTransactions(Long eventId) {
         List<BalanceCalculationDTO> balances = calculateBalances(eventId);
-        List<SettlementTransactionDTO> transactions = calculateSettlementTransactions(balances);
+        List<SettlementTransactionDTO> transactions = settlementService.calculateSettlementTransactions(balances);
 
         SettlementViewDTO response = new SettlementViewDTO();
         response.setEventId(eventId);
@@ -81,47 +80,44 @@ public class SplitService {
         }
 
         List<Expense> expenses = expenseRepository.findAllByEventIdWithItems(eventId);
+        // Loads payments into the same persistence context
+        expenseRepository.findAllByEventIdWithPayments(eventId);
+        
+        List<SplitRule> activeRules = splitRuleRepository.findAllActiveByEventIdWithParticipants(eventId);
 
         Map<Long, MutableBalance> balances = initializeBalances(activeParticipants);
         Map<Long, Participant> activeParticipantsById = activeParticipants.stream()
                 .collect(Collectors.toMap(Participant::getId, Function.identity()));
 
-        List<SplitRule> activeRules = splitRuleRepository.findAllActiveByEventIdWithParticipants(eventId);
-
         Map<Long, SplitRule> expenseRulesByExpenseId = loadExpenseSplitRulesByExpenseId(activeRules);
         Map<Long, SplitRule> itemRulesByItemId = loadItemSplitRulesByItemId(activeRules);
 
-        for (Expense expense : expenses) {
-            validateExpenseForSplit(expense, balances);
+        List<CostAllocationDTO> costAllocations = new ArrayList<>();
 
-            Long payerId = expense.getPaidByParticipant().getId();
-            balances.get(payerId).addPaid(expense.getAmount());
+        for (Expense expense : expenses) {
+            validateExpenseForSplit(expense);
+            validateExpensePayments(expense, balances);
+            addPaidAmounts(expense, balances);
 
             if (hasItems(expense)) {
-                allocateExpenseItems(
+                costAllocations.addAll(resolveExpenseItemAllocations(
                         expense,
                         activeParticipants,
                         activeParticipantsById,
-                        balances,
                         expenseRulesByExpenseId,
                         itemRulesByItemId
-                );
+                ));
             } else {
-                List<Participant> splitParticipants = resolveExpenseSplitParticipants(
+                costAllocations.addAll(resolveExpenseAllocation(
                         expense,
                         activeParticipants,
                         activeParticipantsById,
                         expenseRulesByExpenseId
-                );
-
-                allocateAmount(
-                        expense.getTitle(),
-                        expense.getAmount(),
-                        splitParticipants,
-                        balances
-                );
+                ));
             }
         }
+
+        applyCostAllocations(costAllocations, balances);
 
         return balances.values().stream()
                 .map(MutableBalance::toCalculationDTO)
@@ -143,6 +139,66 @@ public class SplitService {
 
     private boolean hasItems(Expense expense) {
         return expense.getItems() != null && !expense.getItems().isEmpty();
+    }
+
+    private void validateExpenseForSplit(Expense expense) {
+        if (expense.getAmount() == null || expense.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BusinessException("Expense amount must be greater than zero: " + expense.getTitle());
+        }
+    }
+
+    private void validateExpensePayments(Expense expense, Map<Long, MutableBalance> balances) {
+        if (expense.getPayments() == null || expense.getPayments().isEmpty()) {
+            throw new BusinessException("Expense has no payments: " + expense.getTitle());
+        }
+
+        BigDecimal paymentsTotal = expense.getPayments().stream()
+                .map(ExpensePayment::getAmount)
+                .reduce(MoneyUtils.zero(), BigDecimal::add);
+
+        if (MoneyUtils.normalize(paymentsTotal).compareTo(MoneyUtils.normalize(expense.getAmount())) != 0) {
+            throw new BusinessException(
+                    "Expense payments total does not match expense amount for "
+                            + expense.getTitle()
+                            + ". Expected: "
+                            + MoneyUtils.normalize(expense.getAmount())
+                            + ", actual: "
+                            + MoneyUtils.normalize(paymentsTotal)
+            );
+        }
+
+        for (ExpensePayment payment : expense.getPayments()) {
+            if (payment.getPaidByParticipant() == null) {
+                throw new BusinessException("Expense payment has no participant for: " + expense.getTitle());
+            }
+
+            if (!balances.containsKey(payment.getPaidByParticipant().getId())) {
+                throw new BusinessException(
+                        "Expense payment participant is not active: "
+                                + payment.getPaidByParticipant().getDisplayName()
+                );
+            }
+
+            if (payment.getAmount() == null || payment.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new BusinessException("Expense payment amount must be greater than zero for: " + expense.getTitle());
+            }
+        }
+    }
+
+    private void addPaidAmounts(Expense expense, Map<Long, MutableBalance> balances) {
+        for (ExpensePayment payment : expense.getPayments()) {
+            Long payerId = payment.getPaidByParticipant().getId();
+
+            MutableBalance payerBalance = balances.get(payerId);
+            if (payerBalance == null) {
+                throw new BusinessException(
+                        "Expense payment participant is not active: "
+                                + payment.getPaidByParticipant().getDisplayName()
+                );
+            }
+
+            payerBalance.addPaid(payment.getAmount());
+        }
     }
 
     private Map<Long, SplitRule> loadExpenseSplitRulesByExpenseId(List<SplitRule> activeRules) {
@@ -183,18 +239,19 @@ public class SplitService {
                 ));
     }
 
-    private void allocateExpenseItems(
+    private List<CostAllocationDTO> resolveExpenseItemAllocations(
             Expense expense,
             List<Participant> defaultActiveParticipants,
             Map<Long, Participant> activeParticipantsById,
-            Map<Long, MutableBalance> balances,
             Map<Long, SplitRule> expenseRulesByExpenseId,
             Map<Long, SplitRule> itemRulesByItemId
     ) {
+        List<CostAllocationDTO> allocations = new ArrayList<>();
+
         for (ExpenseItem item : expense.getItems()) {
             validateExpenseItemForSplit(item, expense);
 
-            List<Participant> splitParticipants = resolveItemSplitParticipants(
+            SplitResolution resolution = resolveItemSplit(
                     expense,
                     item,
                     defaultActiveParticipants,
@@ -203,13 +260,40 @@ public class SplitService {
                     itemRulesByItemId
             );
 
-            allocateAmount(
+            allocations.addAll(allocateAmount(
+                    item.getId(),
                     item.getName(),
+                    CostAllocationSourceType.ITEM,
                     item.getAmount(),
-                    splitParticipants,
-                    balances
-            );
+                    resolution.participants(),
+                    resolution.rule()
+            ));
         }
+
+        return allocations;
+    }
+
+    private List<CostAllocationDTO> resolveExpenseAllocation(
+            Expense expense,
+            List<Participant> defaultActiveParticipants,
+            Map<Long, Participant> activeParticipantsById,
+            Map<Long, SplitRule> expenseRulesByExpenseId
+    ) {
+        SplitResolution resolution = resolveExpenseSplit(
+                expense,
+                defaultActiveParticipants,
+                activeParticipantsById,
+                expenseRulesByExpenseId
+        );
+
+        return allocateAmount(
+                expense.getId(),
+                expense.getTitle(),
+                CostAllocationSourceType.EXPENSE,
+                expense.getAmount(),
+                resolution.participants(),
+                resolution.rule()
+        );
     }
 
     private void validateExpenseItemForSplit(ExpenseItem item, Expense expense) {
@@ -223,7 +307,7 @@ public class SplitService {
         }
     }
 
-    private List<Participant> resolveItemSplitParticipants(
+    private SplitResolution resolveItemSplit(
             Expense expense,
             ExpenseItem item,
             List<Participant> defaultActiveParticipants,
@@ -234,27 +318,25 @@ public class SplitService {
         SplitRule itemRule = itemRulesByItemId.get(item.getId());
 
         if (itemRule != null) {
-            return resolveParticipantsFromRule(
-                    itemRule,
-                    activeParticipantsById,
-                    "expense item: " + item.getName()
+            return new SplitResolution(
+                    resolveParticipantsFromRule(itemRule, activeParticipantsById, "expense item: " + item.getName()),
+                    itemRule
             );
         }
 
         SplitRule expenseRule = expenseRulesByExpenseId.get(expense.getId());
 
         if (expenseRule != null) {
-            return resolveParticipantsFromRule(
-                    expenseRule,
-                    activeParticipantsById,
-                    "expense: " + expense.getTitle()
+            return new SplitResolution(
+                    resolveParticipantsFromRule(expenseRule, activeParticipantsById, "expense: " + expense.getTitle()),
+                    expenseRule
             );
         }
 
-        return defaultActiveParticipants;
+        return new SplitResolution(defaultActiveParticipants, null);
     }
 
-    private List<Participant> resolveExpenseSplitParticipants(
+    private SplitResolution resolveExpenseSplit(
             Expense expense,
             List<Participant> defaultActiveParticipants,
             Map<Long, Participant> activeParticipantsById,
@@ -263,13 +345,12 @@ public class SplitService {
         SplitRule rule = expenseRulesByExpenseId.get(expense.getId());
 
         if (rule == null) {
-            return defaultActiveParticipants;
+            return new SplitResolution(defaultActiveParticipants, null);
         }
 
-        return resolveParticipantsFromRule(
-                rule,
-                activeParticipantsById,
-                "expense: " + expense.getTitle()
+        return new SplitResolution(
+                resolveParticipantsFromRule(rule, activeParticipantsById, "expense: " + expense.getTitle()),
+                rule
         );
     }
 
@@ -305,11 +386,13 @@ public class SplitService {
         return participantsFromRule;
     }
 
-    private void allocateAmount(
+    private List<CostAllocationDTO> allocateAmount(
+            Long sourceId,
             String sourceName,
+            CostAllocationSourceType sourceType,
             BigDecimal amount,
             List<Participant> splitParticipants,
-            Map<Long, MutableBalance> balances
+            SplitRule rule
     ) {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new BusinessException("Amount must be greater than zero for: " + sourceName);
@@ -319,98 +402,44 @@ public class SplitService {
             throw new BusinessException("No split participants found for: " + sourceName);
         }
 
-        List<BigDecimal> shares = MoneyUtils.splitEqually(amount, splitParticipants.size());
+        List<BigDecimal> shares = splitAllocationStrategyResolver.allocate(
+                amount,
+                splitParticipants,
+                rule
+        );
+
+        List<CostAllocationDTO> allocations = new ArrayList<>();
 
         for (int i = 0; i < splitParticipants.size(); i++) {
             Participant participant = splitParticipants.get(i);
             BigDecimal share = shares.get(i);
 
-            MutableBalance participantBalance = balances.get(participant.getId());
+            allocations.add(new CostAllocationDTO(
+                    participant.getId(),
+                    participant.getDisplayName(),
+                    sourceId,
+                    sourceName,
+                    sourceType,
+                    share
+            ));
+        }
+
+        return allocations;
+    }
+
+    private void applyCostAllocations(
+            List<CostAllocationDTO> costAllocations,
+            Map<Long, MutableBalance> balances
+    ) {
+        for (CostAllocationDTO allocation : costAllocations) {
+            MutableBalance participantBalance = balances.get(allocation.participantId());
 
             if (participantBalance == null) {
-                throw new BusinessException("Split participant is not active: " + participant.getDisplayName());
+                throw new BusinessException("Cost allocation participant is not active: " + allocation.participantName());
             }
 
-            participantBalance.addOwed(share);
+            participantBalance.addOwed(allocation.amount());
         }
-    }
-
-    private void validateExpenseForSplit(Expense expense, Map<Long, MutableBalance> balances) {
-        if (expense.getPaidByParticipant() == null) {
-            throw new BusinessException("Expense has no payer: " + expense.getTitle());
-        }
-
-        Long payerId = expense.getPaidByParticipant().getId();
-
-        if (!balances.containsKey(payerId)) {
-            throw new BusinessException(
-                    "Expense payer is not an active participant: "
-                            + expense.getPaidByParticipant().getDisplayName()
-            );
-        }
-
-        if (expense.getAmount() == null || expense.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new BusinessException("Expense amount must be greater than zero: " + expense.getTitle());
-        }
-    }
-
-    private List<SettlementTransactionDTO> calculateSettlementTransactions(List<BalanceCalculationDTO> balances) {
-        List<MutableSettlementParty> creditors = balances.stream()
-                .filter(balance -> balance.netBalance().compareTo(BigDecimal.ZERO) > 0)
-                .map(balance -> new MutableSettlementParty(
-                        balance.participantId(),
-                        balance.participantName(),
-                        MoneyUtils.normalize(balance.netBalance())
-                ))
-                .sorted(Comparator.comparing(MutableSettlementParty::getRemaining).reversed())
-                .toList();
-
-        List<MutableSettlementParty> debtors = balances.stream()
-                .filter(balance -> balance.netBalance().compareTo(BigDecimal.ZERO) < 0)
-                .map(balance -> new MutableSettlementParty(
-                        balance.participantId(),
-                        balance.participantName(),
-                        MoneyUtils.normalize(balance.netBalance().abs())
-                ))
-                .sorted(Comparator.comparing(MutableSettlementParty::getRemaining).reversed())
-                .toList();
-
-        List<SettlementTransactionDTO> transactions = new ArrayList<>();
-
-        int debtorIndex = 0;
-        int creditorIndex = 0;
-
-        while (debtorIndex < debtors.size() && creditorIndex < creditors.size()) {
-            MutableSettlementParty debtor = debtors.get(debtorIndex);
-            MutableSettlementParty creditor = creditors.get(creditorIndex);
-
-            BigDecimal transferAmount = debtor.getRemaining().min(creditor.getRemaining());
-            transferAmount = MoneyUtils.normalize(transferAmount);
-
-            if (transferAmount.compareTo(BigDecimal.ZERO) > 0) {
-                SettlementTransactionDTO transaction = new SettlementTransactionDTO();
-                transaction.setFromParticipantId(debtor.getParticipantId());
-                transaction.setFromParticipantName(debtor.getParticipantName());
-                transaction.setToParticipantId(creditor.getParticipantId());
-                transaction.setToParticipantName(creditor.getParticipantName());
-                transaction.setAmount(transferAmount);
-
-                transactions.add(transaction);
-            }
-
-            debtor.subtract(transferAmount);
-            creditor.subtract(transferAmount);
-
-            if (debtor.isSettled()) {
-                debtorIndex++;
-            }
-
-            if (creditor.isSettled()) {
-                creditorIndex++;
-            }
-        }
-
-        return transactions;
     }
 
     private PersonBalanceDTO toPersonBalanceDTO(BalanceCalculationDTO balance) {
@@ -422,6 +451,12 @@ public class SplitService {
         dto.setNetBalance(balance.netBalance());
 
         return dto;
+    }
+
+    private record SplitResolution(
+            List<Participant> participants,
+            SplitRule rule
+    ) {
     }
 
     private static final class MutableBalance {
@@ -456,39 +491,6 @@ public class SplitService {
                     normalizedOwed,
                     netBalance
             );
-        }
-    }
-
-    private static final class MutableSettlementParty {
-
-        private final Long participantId;
-        private final String participantName;
-        private BigDecimal remaining;
-
-        private MutableSettlementParty(Long participantId, String participantName, BigDecimal remaining) {
-            this.participantId = participantId;
-            this.participantName = participantName;
-            this.remaining = MoneyUtils.normalize(remaining);
-        }
-
-        private Long getParticipantId() {
-            return participantId;
-        }
-
-        private String getParticipantName() {
-            return participantName;
-        }
-
-        private BigDecimal getRemaining() {
-            return remaining;
-        }
-
-        private void subtract(BigDecimal amount) {
-            remaining = MoneyUtils.normalize(remaining.subtract(MoneyUtils.normalize(amount)));
-        }
-
-        private boolean isSettled() {
-            return remaining.compareTo(BigDecimal.ZERO) == 0;
         }
     }
 }

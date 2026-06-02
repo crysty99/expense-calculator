@@ -1,10 +1,15 @@
 package com.personal.expensecalculator.util;
 
-import com.personal.generated.model.*;
 import com.personal.expensecalculator.model.Event;
 import com.personal.expensecalculator.model.Expense;
 import com.personal.expensecalculator.model.ExpenseItem;
+import com.personal.expensecalculator.model.ExpensePayment;
 import com.personal.expensecalculator.model.Participant;
+import com.personal.generated.model.EventViewDTO;
+import com.personal.generated.model.ExpenseItemDTO;
+import com.personal.generated.model.ExpensePaymentViewDTO;
+import com.personal.generated.model.ExpenseViewDTO;
+import com.personal.generated.model.ParticipantViewDTO;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -15,23 +20,29 @@ public final class ApiMapper {
     }
 
     public static EventViewDTO toEventViewDTO(Event event) {
-        return new EventViewDTO()
-                .id(event.getId())
-                .name(event.getName())
-                .description(event.getDescription())
-                .currency(event.getCurrency())
-                .status(event.getStatus())
-                .totalExpensesAmount(event.getTotalExpensesAmount())
-                .participantsCount(event.getParticipants() == null ? 0 : event.getParticipants().size())
-                .expensesCount(event.getExpenses() == null ? 0 : event.getExpenses().size());
+        EventViewDTO dto = new EventViewDTO();
+
+        dto.setId(event.getId());
+        dto.setName(event.getName());
+        dto.setDescription(event.getDescription());
+        dto.setCurrency(event.getCurrency());
+        dto.setStatus(event.getStatus());
+        dto.setTotalExpensesAmount(event.getTotalExpensesAmount());
+        dto.setParticipantsCount(event.getParticipants() == null ? 0 : event.getParticipants().size());
+        dto.setExpensesCount(event.getExpenses() == null ? 0 : event.getExpenses().size());
+
+        return dto;
     }
 
     public static ParticipantViewDTO toParticipantViewDTO(Participant participant) {
-        return new ParticipantViewDTO()
-                .id(participant.getId())
-                .eventId(participant.getEvent().getId())
-                .displayName(participant.getDisplayName())
-                .active(participant.isActive());
+        ParticipantViewDTO dto = new ParticipantViewDTO();
+
+        dto.setId(participant.getId());
+        dto.setEventId(participant.getEvent().getId());
+        dto.setDisplayName(participant.getDisplayName());
+        dto.setActive(participant.isActive());
+
+        return dto;
     }
 
     public static ExpenseViewDTO toExpenseViewDTO(Expense expense) {
@@ -41,28 +52,52 @@ public final class ApiMapper {
                 .map(ApiMapper::toExpenseItemDTO)
                 .toList();
 
-        return new ExpenseViewDTO()
-                .id(expense.getId())
-                .eventId(expense.getEvent().getId())
-                .paidByParticipantId(expense.getPaidByParticipant().getId())
-                .paidByParticipantName(expense.getPaidByParticipant().getDisplayName())
-                .title(expense.getTitle())
-                .amount(expense.getAmount())
-                .category(expense.getCategory())
-                .items(items);
+        List<ExpensePaymentViewDTO> payments = expense.getPayments() == null
+                ? List.of()
+                : expense.getPayments().stream()
+                .map(ApiMapper::toExpensePaymentViewDTO)
+                .toList();
+
+        ExpenseViewDTO dto = new ExpenseViewDTO();
+
+        dto.setId(expense.getId());
+        dto.setEventId(expense.getEvent().getId());
+        dto.setTitle(expense.getTitle());
+        dto.setAmount(expense.getAmount());
+        dto.setCategory(expense.getCategory());
+        dto.setItems(items);
+        dto.setPayments(payments);
+
+        return dto;
     }
 
     public static ExpenseItemDTO toExpenseItemDTO(ExpenseItem item) {
-        return new ExpenseItemDTO()
-                .id(item.getId())
-                .name(item.getName())
-                .quantity(item.getQuantity())
-                .unitPrice(item.getUnitPrice())
-                .amount(item.getAmount())
-                .category(item.getCategory());
+        ExpenseItemDTO dto = new ExpenseItemDTO();
+
+        dto.setId(item.getId());
+        dto.setName(item.getName());
+        dto.setQuantity(item.getQuantity());
+        dto.setUnitPrice(item.getUnitPrice());
+        dto.setAmount(item.getAmount());
+        dto.setCategory(item.getCategory());
+
+        return dto;
+    }
+
+    public static ExpensePaymentViewDTO toExpensePaymentViewDTO(ExpensePayment payment) {
+        ExpensePaymentViewDTO dto = new ExpensePaymentViewDTO();
+
+        dto.setId(payment.getId());
+        dto.setExpenseId(payment.getExpense().getId());
+        dto.setPaidByParticipantId(payment.getPaidByParticipant().getId());
+        dto.setPaidByParticipantName(payment.getPaidByParticipant().getDisplayName());
+        dto.setAmount(payment.getAmount());
+        dto.setNote(payment.getNote());
+
+        return dto;
     }
 
     public static BigDecimal safeAmount(BigDecimal amount) {
-        return amount == null ? BigDecimal.ZERO : amount;
+        return amount == null ? MoneyUtils.zero() : amount;
     }
 }

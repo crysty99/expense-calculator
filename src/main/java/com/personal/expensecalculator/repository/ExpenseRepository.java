@@ -11,17 +11,23 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
 
     List<Expense> findAllByEventId(Long eventId);
 
-//    BigDecimal sumAmountByEventId(Long eventId);
+    @Query("""
+            select distinct e
+            from Expense e
+            left join fetch e.items
+            where e.event.id = :eventId
+            """)
+    List<Expense> findAllByEventIdWithItems(Long eventId);
+
+    @Query("""
+            select distinct e
+            from Expense e
+            left join fetch e.payments p
+            left join fetch p.paidByParticipant
+            where e.event.id = :eventId
+            """)
+    List<Expense> findAllByEventIdWithPayments(Long eventId);
 
     @Query("select coalesce(sum(e.amount), 0) from Expense e where e.event.id = :eventId")
     BigDecimal getTotalAmountByEventId(Long eventId);
-
-    @Query("""
-        select distinct e
-        from Expense e
-        left join fetch e.items
-        left join fetch e.paidByParticipant
-        where e.event.id = :eventId
-        """)
-    List<Expense> findAllByEventIdWithItems(Long eventId);
 }

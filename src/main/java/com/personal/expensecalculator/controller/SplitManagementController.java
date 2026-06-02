@@ -23,11 +23,6 @@ public class SplitManagementController implements SplitManagementApi {
     }
 
     @Override
-    public ResponseEntity<List<PersonBalanceDTO>> getEventBalances(Long eventId) {
-        return ResponseEntity.ok(splitService.getEventBalances(eventId));
-    }
-
-    @Override
     public ResponseEntity<SettlementViewDTO> getSettlementTransactions(Long eventId) {
         return ResponseEntity.ok(splitService.getSettlementTransactions(eventId));
     }

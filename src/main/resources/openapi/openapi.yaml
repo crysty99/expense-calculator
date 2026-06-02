@@ -16,6 +16,8 @@ tags:
     description: Split preview and settlement operations
   - name: SplitRuleManagement
     description: Operations for split rules
+  - name: ExpensePaymentManagement
+    description: Operations for expense payments
 
 paths:
   /createEvent:
@@ -47,6 +49,11 @@ paths:
   /listExpensesByEvent:
     $ref: './paths/expense-management.yaml#/listExpensesByEvent'
 
+  /setExpensePayments:
+    $ref: './paths/expense-payment-management.yaml#/setExpensePayments'
+  /listExpensePaymentsByExpense:
+    $ref: './paths/expense-payment-management.yaml#/listExpensePaymentsByExpense'
+
   /sendAiInstruction:
     $ref: './paths/ai-management.yaml#/sendAiInstruction'
   /confirmAiSplitPlan:
@@ -54,8 +61,6 @@ paths:
 
   /previewSplit:
     $ref: './paths/split-management.yaml#/previewSplit'
-  /getEventBalances:
-    $ref: './paths/split-management.yaml#/getEventBalances'
   /getSettlementTransactions:
     $ref: './paths/split-management.yaml#/getSettlementTransactions'
 
@@ -119,6 +124,13 @@ components:
       $ref: './schemas/expense.yaml#/ExpenseViewDTO'
     ExpenseItemDTO:
       $ref: './schemas/expense.yaml#/ExpenseItemDTO'
+
+    ExpensePaymentEntryDTO:
+      $ref: './schemas/expense-payment.yaml#/ExpensePaymentEntryDTO'
+    SetExpensePaymentsDTO:
+      $ref: './schemas/expense-payment.yaml#/SetExpensePaymentsDTO'
+    ExpensePaymentViewDTO:
+      $ref: './schemas/expense-payment.yaml#/ExpensePaymentViewDTO'
 
     AiInstructionRequestDTO:
       $ref: './schemas/ai.yaml#/AiInstructionRequestDTO'
