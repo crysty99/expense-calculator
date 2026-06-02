@@ -18,6 +18,8 @@ tags:
     description: Operations for split rules
   - name: ExpensePaymentManagement
     description: Operations for expense payments
+  - name: EventReadinessManagement
+    description: Operations for validating whether an event can be settled
 
 paths:
   /createEvent:
@@ -72,6 +74,9 @@ paths:
     $ref: './paths/split-rule-management.yaml#/deleteSplitRule'
   /updateSplitRule:
     $ref: './paths/split-rule-management.yaml#/updateSplitRule'
+
+  /validateEventReadiness:
+    $ref: './paths/event-readiness-management.yaml#/validateEventReadiness'
 
 components:
   responses:
@@ -162,3 +167,12 @@ components:
       $ref: './schemas/settlement.yaml#/SettlementTransactionDTO'
     SettlementViewDTO:
       $ref: './schemas/settlement.yaml#/SettlementViewDTO'
+
+    ReadinessIssueSeverity:
+      $ref: './schemas/event-readiness.yaml#/ReadinessIssueSeverity'
+    ReadinessEntityType:
+      $ref: './schemas/event-readiness.yaml#/ReadinessEntityType'
+    EventReadinessIssueDTO:
+      $ref: './schemas/event-readiness.yaml#/EventReadinessIssueDTO'
+    EventReadinessDTO:
+      $ref: './schemas/event-readiness.yaml#/EventReadinessDTO'

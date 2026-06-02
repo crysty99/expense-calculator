@@ -1,0 +1,32 @@
+ReadinessIssueSeverity:
+  type: string
+  enum:
+    - ERROR
+    - WARNING
+    - INFO
+
+ReadinessEntityType:
+  type: string
+  enum:
+    - EVENT
+    - PARTICIPANT
+    - EXPENSE
+    - EXPENSE_ITEM
+    - EXPENSE_PAYMENT
+    - SPLIT_RULE
+
+EventReadinessIssueDTO:
+  type: object
+  properties:
+    severity: { $ref: '#/ReadinessIssueSeverity' }
+    code: { type: string }
+    message: { type: string }
+    entityType: { $ref: '#/ReadinessEntityType' }
+    entityId: { type: integer, format: int64 }
+
+EventReadinessDTO:
+  type: object
+  properties:
+    eventId: { type: integer, format: int64 }
+    ready: { type: boolean }
+    issues: { type: array, items: { $ref: '#/EventReadinessIssueDTO' } }
