@@ -52,7 +52,6 @@ public class SplitRuleService {
         }
 
         if (request.getParticipantIds() != null) {
-            splitRule.clearParticipants();
             splitRuleParticipantResolver.applyParticipants(
                     request.getParticipantIds(),
                     splitRule.getEvent().getId(),
