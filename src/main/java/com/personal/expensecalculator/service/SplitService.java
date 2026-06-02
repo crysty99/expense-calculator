@@ -79,7 +79,10 @@ public class SplitService {
             throw new BusinessException("Cannot calculate split without active participants.");
         }
 
-        List<Expense> expenses = expenseRepository.findAllByEventIdWithItemsAndPayments(eventId);
+        List<Expense> expenses = expenseRepository.findAllByEventIdWithItems(eventId);
+        // Loads payments into the same persistence context
+        expenseRepository.findAllByEventIdWithPayments(eventId);
+        
         List<SplitRule> activeRules = splitRuleRepository.findAllActiveByEventIdWithParticipants(eventId);
 
         Map<Long, MutableBalance> balances = initializeBalances(activeParticipants);

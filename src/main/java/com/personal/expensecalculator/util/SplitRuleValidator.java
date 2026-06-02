@@ -29,10 +29,6 @@ public class SplitRuleValidator {
     }
 
     public void validateUpdateRequest(SplitRuleUpdateDTO request) {
-        if (request == null) {
-            throw new BusinessException("Split rule update request is required.");
-        }
-
         if (request.getParticipantIds() != null && request.getParticipantIds().isEmpty()) {
             throw new BusinessException("At least one participant is required.");
         }

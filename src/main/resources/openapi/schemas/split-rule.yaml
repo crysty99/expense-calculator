@@ -8,8 +8,8 @@ SplitRuleCreateDTO:
     - participantIds
   properties:
     eventId: { type: integer, format: int64 }
-    targetExpenseId: { type: integer, format: int64 }
-    targetExpenseItemId: { type: integer, format: int64 }
+    targetExpenseId: { type: integer, format: int64, description: Required when ruleType is EXPENSE_SPLIT. }
+    targetExpenseItemId: { type: integer, format: int64, description: Required when ruleType is ITEM_SPLIT. }
     ruleType: { $ref: './split.yaml#/SplitRuleType' }
     targetType: { $ref: './split.yaml#/SplitTargetType' }
     splitMethod: { $ref: './split.yaml#/SplitMethod' }

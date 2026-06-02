@@ -1,12 +1,13 @@
 package com.personal.expensecalculator;
 
 import com.personal.expensecalculator.exceptions.BusinessException;
-import com.personal.expensecalculator.model.Event;
-import com.personal.expensecalculator.model.Expense;
-import com.personal.expensecalculator.model.ExpenseItem;
-import com.personal.expensecalculator.model.Participant;
-import com.personal.expensecalculator.model.SplitRule;
-import com.personal.expensecalculator.repository.*;
+import com.personal.expensecalculator.model.*;
+import com.personal.expensecalculator.repository.EventRepository;
+import com.personal.expensecalculator.repository.ExpenseItemRepository;
+import com.personal.expensecalculator.repository.ExpensePaymentRepository;
+import com.personal.expensecalculator.repository.ExpenseRepository;
+import com.personal.expensecalculator.repository.ParticipantRepository;
+import com.personal.expensecalculator.repository.SplitRuleRepository;
 import com.personal.expensecalculator.service.SplitService;
 import com.personal.generated.model.EventStatus;
 import com.personal.generated.model.ExpenseCategory;
@@ -52,14 +53,18 @@ class SplitServiceIntegrationTest {
     private ExpenseRepository expenseRepository;
 
     @Autowired
-    private SplitRuleRepository splitRuleRepository;
+    private ExpenseItemRepository expenseItemRepository;
 
     @Autowired
-    private ExpenseItemRepository expenseItemRepository;
+    private ExpensePaymentRepository expensePaymentRepository;
+
+    @Autowired
+    private SplitRuleRepository splitRuleRepository;
 
     @BeforeEach
     void setUp() {
         splitRuleRepository.deleteAll();
+        expensePaymentRepository.deleteAll();
         expenseItemRepository.deleteAll();
         expenseRepository.deleteAll();
         participantRepository.deleteAll();
@@ -75,9 +80,14 @@ class SplitServiceIntegrationTest {
         Participant vlad = createParticipant(event, "Vlad", true);
         Participant mihai = createParticipant(event, "Mihai", true);
 
-        createExpense(event, sorin, "Lidl", "300.00", ExpenseCategory.GROCERIES);
-        createExpense(event, ana, "Taxi", "120.00", ExpenseCategory.TRANSPORT);
-        createExpense(event, vlad, "Pizza", "240.00", ExpenseCategory.FOOD);
+        Expense lidl = createExpense(event, "Lidl", "300.00", ExpenseCategory.GROCERIES);
+        addExpensePayment(lidl, sorin, "300.00");
+
+        Expense taxi = createExpense(event, "Taxi", "120.00", ExpenseCategory.TRANSPORT);
+        addExpensePayment(taxi, ana, "120.00");
+
+        Expense pizza = createExpense(event, "Pizza", "240.00", ExpenseCategory.FOOD);
+        addExpensePayment(pizza, vlad, "240.00");
 
         SplitPreviewDTO result = splitService.previewSplit(event.getId(), null);
 
@@ -94,6 +104,29 @@ class SplitServiceIntegrationTest {
     }
 
     @Test
+    void previewSplit_shouldSupportMultiplePaymentsForSameExpense() {
+        Event event = createEvent("Shared payment event");
+
+        Participant sorin = createParticipant(event, "Sorin", true);
+        Participant ana = createParticipant(event, "Ana", true);
+        Participant vlad = createParticipant(event, "Vlad", true);
+        Participant mihai = createParticipant(event, "Mihai", true);
+
+        Expense lidl = createExpense(event, "Lidl", "240.00", ExpenseCategory.GROCERIES);
+        addExpensePayment(lidl, sorin, "100.00");
+        addExpensePayment(lidl, ana, "140.00");
+
+        SplitPreviewDTO result = splitService.previewSplit(event.getId(), null);
+
+        Map<String, PersonBalanceDTO> balancesByName = balancesByName(result);
+
+        assertBalance(balancesByName.get("Sorin"), sorin.getId(), "Sorin", "100.00", "60.00", "40.00");
+        assertBalance(balancesByName.get("Ana"), ana.getId(), "Ana", "140.00", "60.00", "80.00");
+        assertBalance(balancesByName.get("Vlad"), vlad.getId(), "Vlad", "0.00", "60.00", "-60.00");
+        assertBalance(balancesByName.get("Mihai"), mihai.getId(), "Mihai", "0.00", "60.00", "-60.00");
+    }
+
+    @Test
     void getSettlementTransactions_shouldGenerateTransactionsThatSettleAllBalances() {
         Event event = createEvent("Weekend Brasov");
 
@@ -102,9 +135,14 @@ class SplitServiceIntegrationTest {
         Participant vlad = createParticipant(event, "Vlad", true);
         Participant mihai = createParticipant(event, "Mihai", true);
 
-        createExpense(event, sorin, "Lidl", "300.00", ExpenseCategory.GROCERIES);
-        createExpense(event, ana, "Taxi", "120.00", ExpenseCategory.TRANSPORT);
-        createExpense(event, vlad, "Pizza", "240.00", ExpenseCategory.FOOD);
+        Expense lidl = createExpense(event, "Lidl", "300.00", ExpenseCategory.GROCERIES);
+        addExpensePayment(lidl, sorin, "300.00");
+
+        Expense taxi = createExpense(event, "Taxi", "120.00", ExpenseCategory.TRANSPORT);
+        addExpensePayment(taxi, ana, "120.00");
+
+        Expense pizza = createExpense(event, "Pizza", "240.00", ExpenseCategory.FOOD);
+        addExpensePayment(pizza, vlad, "240.00");
 
         SettlementViewDTO settlement = splitService.getSettlementTransactions(event.getId());
 
@@ -130,7 +168,8 @@ class SplitServiceIntegrationTest {
         createParticipant(event, "Ana", true);
         createParticipant(event, "Vlad", true);
 
-        createExpense(event, sorin, "Snacks", "100.00", ExpenseCategory.FOOD);
+        Expense snacks = createExpense(event, "Snacks", "100.00", ExpenseCategory.FOOD);
+        addExpensePayment(snacks, sorin, "100.00");
 
         SplitPreviewDTO result = splitService.previewSplit(event.getId(), null);
 
@@ -160,7 +199,8 @@ class SplitServiceIntegrationTest {
         Participant ana = createParticipant(event, "Ana", true);
         createParticipant(event, "Vlad", false);
 
-        createExpense(event, sorin, "Dinner", "100.00", ExpenseCategory.FOOD);
+        Expense dinner = createExpense(event, "Dinner", "100.00", ExpenseCategory.FOOD);
+        addExpensePayment(dinner, sorin, "100.00");
 
         SplitPreviewDTO result = splitService.previewSplit(event.getId(), null);
 
@@ -184,9 +224,14 @@ class SplitServiceIntegrationTest {
         Participant vlad = createParticipant(event, "Vlad", true);
         Participant mihai = createParticipant(event, "Mihai", true);
 
-        createExpense(event, sorin, "Lidl", "300.00", ExpenseCategory.GROCERIES);
-        Expense taxi = createExpense(event, ana, "Taxi", "120.00", ExpenseCategory.TRANSPORT);
-        createExpense(event, vlad, "Pizza", "240.00", ExpenseCategory.FOOD);
+        Expense lidl = createExpense(event, "Lidl", "300.00", ExpenseCategory.GROCERIES);
+        addExpensePayment(lidl, sorin, "300.00");
+
+        Expense taxi = createExpense(event, "Taxi", "120.00", ExpenseCategory.TRANSPORT);
+        addExpensePayment(taxi, ana, "120.00");
+
+        Expense pizza = createExpense(event, "Pizza", "240.00", ExpenseCategory.FOOD);
+        addExpensePayment(pizza, vlad, "240.00");
 
         createExpenseSplitRule(event, taxi, List.of(sorin, ana, vlad));
 
@@ -209,9 +254,14 @@ class SplitServiceIntegrationTest {
         Participant vlad = createParticipant(event, "Vlad", true);
         Participant mihai = createParticipant(event, "Mihai", true);
 
-        createExpense(event, sorin, "Lidl", "300.00", ExpenseCategory.GROCERIES);
-        Expense taxi = createExpense(event, ana, "Taxi", "120.00", ExpenseCategory.TRANSPORT);
-        createExpense(event, vlad, "Pizza", "240.00", ExpenseCategory.FOOD);
+        Expense lidl = createExpense(event, "Lidl", "300.00", ExpenseCategory.GROCERIES);
+        addExpensePayment(lidl, sorin, "300.00");
+
+        Expense taxi = createExpense(event, "Taxi", "120.00", ExpenseCategory.TRANSPORT);
+        addExpensePayment(taxi, ana, "120.00");
+
+        Expense pizza = createExpense(event, "Pizza", "240.00", ExpenseCategory.FOOD);
+        addExpensePayment(pizza, vlad, "240.00");
 
         createExpenseSplitRule(event, taxi, List.of(sorin, ana, vlad));
 
@@ -240,13 +290,12 @@ class SplitServiceIntegrationTest {
         Participant vlad = createParticipant(event, "Vlad", true);
         Participant mihai = createParticipant(event, "Mihai", true);
 
-        Expense lidl = createExpense(event, sorin, "Lidl", "240.00", ExpenseCategory.GROCERIES);
+        Expense lidl = createExpense(event, "Lidl", "240.00", ExpenseCategory.GROCERIES);
+        addExpensePayment(lidl, sorin, "240.00");
 
         ExpenseItem bere = addExpenseItem(lidl, "bere", "10", "7.00", "70.00", ExpenseCategory.ALCOHOL);
         addExpenseItem(lidl, "carne", "5", "30.00", "150.00", ExpenseCategory.FOOD);
         addExpenseItem(lidl, "paine", "4", "5.00", "20.00", ExpenseCategory.FOOD);
-
-//        expenseRepository.saveAndFlush(lidl);
 
         createItemSplitRule(event, bere, List.of(sorin, vlad, mihai));
 
@@ -271,13 +320,12 @@ class SplitServiceIntegrationTest {
         Participant vlad = createParticipant(event, "Vlad", true);
         Participant mihai = createParticipant(event, "Mihai", true);
 
-        Expense lidl = createExpense(event, sorin, "Lidl", "240.00", ExpenseCategory.GROCERIES);
+        Expense lidl = createExpense(event, "Lidl", "240.00", ExpenseCategory.GROCERIES);
+        addExpensePayment(lidl, sorin, "240.00");
 
         ExpenseItem bere = addExpenseItem(lidl, "bere", "10", "7.00", "70.00", ExpenseCategory.ALCOHOL);
         addExpenseItem(lidl, "carne", "5", "30.00", "150.00", ExpenseCategory.FOOD);
         addExpenseItem(lidl, "paine", "4", "5.00", "20.00", ExpenseCategory.FOOD);
-
-//        expenseRepository.saveAndFlush(lidl);
 
         createExpenseSplitRule(event, lidl, List.of(sorin, ana));
         createItemSplitRule(event, bere, List.of(sorin, vlad, mihai));
@@ -303,13 +351,12 @@ class SplitServiceIntegrationTest {
         Participant vlad = createParticipant(event, "Vlad", true);
         Participant mihai = createParticipant(event, "Mihai", true);
 
-        Expense lidl = createExpense(event, sorin, "Lidl", "240.00", ExpenseCategory.GROCERIES);
+        Expense lidl = createExpense(event, "Lidl", "240.00", ExpenseCategory.GROCERIES);
+        addExpensePayment(lidl, sorin, "240.00");
 
         addExpenseItem(lidl, "bere", "10", "7.00", "70.00", ExpenseCategory.ALCOHOL);
         addExpenseItem(lidl, "carne", "5", "30.00", "150.00", ExpenseCategory.FOOD);
         addExpenseItem(lidl, "paine", "4", "5.00", "20.00", ExpenseCategory.FOOD);
-
-//        expenseRepository.saveAndFlush(lidl);
 
         createExpenseSplitRule(event, lidl, List.of(sorin, ana));
 
@@ -326,6 +373,41 @@ class SplitServiceIntegrationTest {
     }
 
     @Test
+    void previewSplit_shouldFail_whenExpenseHasNoPayments() {
+        Event event = createEvent("Missing payments test");
+
+        createParticipant(event, "Sorin", true);
+        createParticipant(event, "Ana", true);
+
+        createExpense(event, "Dinner", "100.00", ExpenseCategory.FOOD);
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> splitService.previewSplit(event.getId(), null)
+        );
+
+        assertTrue(exception.getMessage().contains("no payments"));
+    }
+
+    @Test
+    void previewSplit_shouldFail_whenExpensePaymentsTotalDoesNotMatchExpenseAmount() {
+        Event event = createEvent("Invalid payments total test");
+
+        Participant sorin = createParticipant(event, "Sorin", true);
+        createParticipant(event, "Ana", true);
+
+        Expense dinner = createExpense(event, "Dinner", "100.00", ExpenseCategory.FOOD);
+        addExpensePayment(dinner, sorin, "90.00");
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> splitService.previewSplit(event.getId(), null)
+        );
+
+        assertTrue(exception.getMessage().contains("payments total"));
+    }
+
+    @Test
     void previewSplit_shouldFail_whenExpenseRuleContainsInactiveParticipant() {
         Event event = createEvent("Invalid expense rule test");
 
@@ -333,7 +415,8 @@ class SplitServiceIntegrationTest {
         Participant ana = createParticipant(event, "Ana", true);
         Participant vlad = createParticipant(event, "Vlad", false);
 
-        Expense taxi = createExpense(event, sorin, "Taxi", "90.00", ExpenseCategory.TRANSPORT);
+        Expense taxi = createExpense(event, "Taxi", "90.00", ExpenseCategory.TRANSPORT);
+        addExpensePayment(taxi, sorin, "90.00");
 
         createExpenseSplitRule(event, taxi, List.of(sorin, ana, vlad));
 
@@ -353,10 +436,10 @@ class SplitServiceIntegrationTest {
         Participant ana = createParticipant(event, "Ana", true);
         Participant vlad = createParticipant(event, "Vlad", false);
 
-        Expense lidl = createExpense(event, sorin, "Lidl", "70.00", ExpenseCategory.GROCERIES);
-        ExpenseItem bere = addExpenseItem(lidl, "bere", "10", "7.00", "70.00", ExpenseCategory.ALCOHOL);
+        Expense lidl = createExpense(event, "Lidl", "70.00", ExpenseCategory.GROCERIES);
+        addExpensePayment(lidl, sorin, "70.00");
 
-//        expenseRepository.saveAndFlush(lidl);
+        ExpenseItem bere = addExpenseItem(lidl, "bere", "10", "7.00", "70.00", ExpenseCategory.ALCOHOL);
 
         createItemSplitRule(event, bere, List.of(sorin, ana, vlad));
 
@@ -368,12 +451,14 @@ class SplitServiceIntegrationTest {
         assertTrue(exception.getMessage().contains("inactive") || exception.getMessage().contains("invalid"));
     }
 
+    /// helpers
+
     private Event createEvent(String name) {
         Event event = new Event();
         event.setName(name);
         event.setCurrency("RON");
         event.setStatus(EventStatus.DRAFT);
-        return eventRepository.save(event);
+        return eventRepository.saveAndFlush(event);
     }
 
     private Participant createParticipant(Event event, String displayName, boolean active) {
@@ -381,33 +466,19 @@ class SplitServiceIntegrationTest {
         participant.setEvent(event);
         participant.setDisplayName(displayName);
         participant.setActive(active);
-        return participantRepository.save(participant);
+        return participantRepository.saveAndFlush(participant);
     }
 
-    private Expense createExpense(
-            Event event,
-            Participant paidBy,
-            String title,
-            String amount,
-            ExpenseCategory category
-    ) {
+    private Expense createExpense(Event event, String title, String amount, ExpenseCategory category) {
         Expense expense = new Expense();
         expense.setEvent(event);
-        expense.setPaidByParticipant(paidBy);
         expense.setTitle(title);
         expense.setAmount(new BigDecimal(amount));
         expense.setCategory(category);
-        return expenseRepository.save(expense);
+        return expenseRepository.saveAndFlush(expense);
     }
 
-    private ExpenseItem addExpenseItem(
-            Expense expense,
-            String name,
-            String quantity,
-            String unitPrice,
-            String amount,
-            ExpenseCategory category
-    ) {
+    private ExpenseItem addExpenseItem(Expense expense, String name, String quantity, String unitPrice, String amount, ExpenseCategory category) {
         ExpenseItem item = new ExpenseItem();
         item.setExpense(expense);
         item.setName(name);
@@ -419,11 +490,17 @@ class SplitServiceIntegrationTest {
         return expenseItemRepository.saveAndFlush(item);
     }
 
-    private SplitRule createExpenseSplitRule(
-            Event event,
-            Expense expense,
-            List<Participant> participants
-    ) {
+    private void addExpensePayment(Expense expense, Participant paidBy, String amount) {
+        ExpensePayment payment = new ExpensePayment();
+        payment.setExpense(expense);
+        payment.setPaidByParticipant(paidBy);
+        payment.setAmount(new BigDecimal(amount));
+        payment.setNote(null);
+
+        expensePaymentRepository.saveAndFlush(payment);
+    }
+
+    private SplitRule createExpenseSplitRule(Event event, Expense expense, List<Participant> participants) {
         SplitRule splitRule = new SplitRule();
         splitRule.setEvent(event);
         splitRule.setTargetExpense(expense);
@@ -437,11 +514,7 @@ class SplitServiceIntegrationTest {
         return splitRuleRepository.saveAndFlush(splitRule);
     }
 
-    private SplitRule createItemSplitRule(
-            Event event,
-            ExpenseItem item,
-            List<Participant> participants
-    ) {
+    private SplitRule createItemSplitRule(Event event, ExpenseItem item, List<Participant> participants) {
         SplitRule splitRule = new SplitRule();
         splitRule.setEvent(event);
         splitRule.setTargetExpenseItem(item);
