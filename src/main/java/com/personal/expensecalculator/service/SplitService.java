@@ -201,7 +201,7 @@ public class SplitService {
         return activeRules.stream()
                 .filter(rule -> rule.getRuleType() == SplitRuleType.EXPENSE_SPLIT)
                 .filter(rule -> rule.getTargetType() == SplitTargetType.EXPENSE)
-                .filter(rule -> rule.getSplitMethod() == SplitMethod.EQUAL)
+                .filter(this::isSupportedSplitMethod)
                 .filter(rule -> rule.getTargetExpense() != null)
                 .collect(Collectors.toMap(
                         rule -> rule.getTargetExpense().getId(),
@@ -220,7 +220,7 @@ public class SplitService {
         return activeRules.stream()
                 .filter(rule -> rule.getRuleType() == SplitRuleType.CATEGORY_SPLIT)
                 .filter(rule -> rule.getTargetType() == SplitTargetType.CATEGORY)
-                .filter(rule -> rule.getSplitMethod() == SplitMethod.EQUAL)
+                .filter(this::isSupportedSplitMethod)
                 .filter(rule -> rule.getTargetCategory() != null)
                 .collect(Collectors.toMap(
                         SplitRule::getTargetCategory,
@@ -239,7 +239,7 @@ public class SplitService {
         return activeRules.stream()
                 .filter(rule -> rule.getRuleType() == SplitRuleType.ITEM_SPLIT)
                 .filter(rule -> rule.getTargetType() == SplitTargetType.ITEM)
-                .filter(rule -> rule.getSplitMethod() == SplitMethod.EQUAL)
+                .filter(this::isSupportedSplitMethod)
                 .filter(rule -> rule.getTargetExpenseItem() != null)
                 .collect(Collectors.toMap(
                         rule -> rule.getTargetExpenseItem().getId(),
@@ -252,6 +252,11 @@ public class SplitService {
                         },
                         LinkedHashMap::new
                 ));
+    }
+
+    private boolean isSupportedSplitMethod(SplitRule rule) {
+        return rule.getSplitMethod() == SplitMethod.EQUAL
+                || rule.getSplitMethod() == SplitMethod.PERCENTAGE;
     }
 
     private List<CostAllocationDTO> resolveExpenseItemAllocations(
