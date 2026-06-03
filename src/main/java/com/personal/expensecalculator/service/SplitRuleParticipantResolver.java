@@ -49,11 +49,7 @@ public class SplitRuleParticipantResolver {
         );
     }
 
-    private void addOrUpdateParticipants(
-            SplitRule splitRule,
-            Long eventId,
-            Map<Long, BigDecimal> requestedValuesByParticipantId
-    ) {
+    private void addOrUpdateParticipants(SplitRule splitRule, Long eventId, Map<Long, BigDecimal> requestedValuesByParticipantId) {
         Map<Long, SplitRuleParticipant> existingParticipantsById = getExistingParticipantsById(splitRule);
 
         for (Map.Entry<Long, BigDecimal> entry : requestedValuesByParticipantId.entrySet()) {

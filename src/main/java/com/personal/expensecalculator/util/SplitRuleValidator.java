@@ -9,6 +9,7 @@ import com.personal.generated.model.SplitRuleUpdateDTO;
 import com.personal.generated.model.SplitTargetType;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -48,6 +49,14 @@ public class SplitRuleValidator {
         if (request.getParticipants() == null || request.getParticipants().isEmpty()) {
             throw new BusinessException("At least one participant is required.");
         }
+
+        validateSupportedSplitMethod(request.getSplitMethod());
+    }
+
+    private void validateSupportedSplitMethod(SplitMethod splitMethod) {
+        if (splitMethod != SplitMethod.EQUAL && splitMethod != SplitMethod.PERCENTAGE) {
+            throw new BusinessException("Only EQUAL and PERCENTAGE split methods are supported for now.");
+        }
     }
 
     private void validateParticipantsForUpdate(List<SplitRuleParticipantDTO> participants) {
@@ -66,7 +75,9 @@ public class SplitRuleValidator {
             return;
         }
 
-        throw new BusinessException("Only EQUAL split method is supported for now.");
+        if (splitMethod == SplitMethod.PERCENTAGE) {
+            validatePercentageSplitParticipants(participants);
+        }
     }
 
     private void validateParticipantIds(List<SplitRuleParticipantDTO> participants) {
@@ -88,6 +99,26 @@ public class SplitRuleValidator {
             if (participant.getValue() != null) {
                 throw new BusinessException("Participant value must not be provided for EQUAL split.");
             }
+        }
+    }
+
+    private void validatePercentageSplitParticipants(List<SplitRuleParticipantDTO> participants) {
+        BigDecimal totalPercentage = BigDecimal.ZERO;
+
+        for (SplitRuleParticipantDTO participant : participants) {
+            if (participant.getValue() == null) {
+                throw new BusinessException("Participant value is required for PERCENTAGE split.");
+            }
+
+            if (participant.getValue().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new BusinessException("Participant percentage must be greater than zero.");
+            }
+
+            totalPercentage = totalPercentage.add(participant.getValue());
+        }
+
+        if (totalPercentage.compareTo(new BigDecimal("100")) != 0) {
+            throw new BusinessException("Percentage split values must total 100.");
         }
     }
 
