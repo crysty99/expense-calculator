@@ -54,6 +54,45 @@ class SplitRuleValidatorTest {
         );
     }
 
+    @Test
+    void validateCreateRequest_shouldFail_whenSharesSplitHasMissingValue() {
+        SplitRuleCreateDTO request = baseRequest(SplitMethod.SHARES);
+        request.setParticipants(List.of(
+                participant(1L, null),
+                participant(2L, "1")
+        ));
+
+        assertThrows(
+                BusinessException.class,
+                () -> validator.validateCreateRequest(request)
+        );
+    }
+
+    @Test
+    void validateCreateRequest_shouldFail_whenSharesSplitHasZeroValue() {
+        SplitRuleCreateDTO request = baseRequest(SplitMethod.SHARES);
+        request.setParticipants(List.of(
+                participant(1L, "0"),
+                participant(2L, "1")
+        ));
+
+        assertThrows(
+                BusinessException.class,
+                () -> validator.validateCreateRequest(request)
+        );
+    }
+
+    @Test
+    void validateCreateRequest_shouldPass_whenSharesSplitHasPositiveValues() {
+        SplitRuleCreateDTO request = baseRequest(SplitMethod.SHARES);
+        request.setParticipants(List.of(
+                participant(1L, "2"),
+                participant(2L, "1")
+        ));
+
+        validator.validateCreateRequest(request);
+    }
+
     private SplitRuleCreateDTO baseRequest(SplitMethod splitMethod) {
         SplitRuleCreateDTO request = new SplitRuleCreateDTO();
         request.setEventId(1L);

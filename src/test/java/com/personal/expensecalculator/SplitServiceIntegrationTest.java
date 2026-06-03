@@ -700,6 +700,146 @@ class SplitServiceIntegrationTest {
         assertMoney("500.00", receivedByCreditor.get("Sorin"));
     }
 
+    @Test
+    void previewSplit_shouldUseSharesSplitRuleForExpenseWithoutItems() {
+        Event event = createEvent("Shares expense split");
+
+        Participant sorin = createParticipant(event, "Sorin", true);
+        Participant ana = createParticipant(event, "Ana", true);
+        Participant vlad = createParticipant(event, "Vlad", true);
+
+        Expense cazare = createExpense(event, "Cazare", "1000.00", ExpenseCategory.ACCOMMODATION);
+        addExpensePayment(cazare, sorin, "1000.00");
+
+        Map<Participant, String> shares = new LinkedHashMap<>();
+        shares.put(sorin, "2");
+        shares.put(ana, "1");
+        shares.put(vlad, "1");
+
+        createExpenseSharesSplitRule(event, cazare, shares);
+
+        SplitPreviewDTO result = splitService.previewSplit(event.getId(), null);
+
+        Map<String, PersonBalanceDTO> balancesByName = balancesByName(result);
+
+        assertBalance(balancesByName.get("Sorin"), sorin.getId(), "Sorin", "1000.00", "500.00", "500.00");
+        assertBalance(balancesByName.get("Ana"), ana.getId(), "Ana", "0.00", "250.00", "-250.00");
+        assertBalance(balancesByName.get("Vlad"), vlad.getId(), "Vlad", "0.00", "250.00", "-250.00");
+
+        assertMoney("1000.00", totalOwed(result));
+    }
+
+    @Test
+    void previewSplit_shouldUseSharesSplitRuleForItem() {
+        Event event = createEvent("Shares item split");
+
+        Participant sorin = createParticipant(event, "Sorin", true);
+        Participant ana = createParticipant(event, "Ana", true);
+        Participant vlad = createParticipant(event, "Vlad", true);
+
+        Expense lidl = createExpense(event, "Lidl", "200.00", ExpenseCategory.GROCERIES);
+        addExpensePayment(lidl, sorin, "200.00");
+
+        ExpenseItem bere = addExpenseItem(lidl, "bere", "10", "10.00", "100.00", ExpenseCategory.ALCOHOL);
+        addExpenseItem(lidl, "mancare", "10", "10.00", "100.00", ExpenseCategory.FOOD);
+
+        Map<Participant, String> shares = new LinkedHashMap<>();
+        shares.put(sorin, "2");
+        shares.put(ana, "1");
+        shares.put(vlad, "1");
+
+        createItemSharesSplitRule(event, bere, shares);
+
+        SplitPreviewDTO result = splitService.previewSplit(event.getId(), null);
+
+        Map<String, PersonBalanceDTO> balancesByName = balancesByName(result);
+
+        /*
+         * bere 100 shares 2:1:1
+         * Sorin 50, Ana 25, Vlad 25
+         *
+         * mancare 100 default equal
+         * Sorin 33.33, Ana 33.33, Vlad 33.34
+         */
+        assertBalance(balancesByName.get("Sorin"), sorin.getId(), "Sorin", "200.00", "83.33", "116.67");
+        assertBalance(balancesByName.get("Ana"), ana.getId(), "Ana", "0.00", "58.33", "-58.33");
+        assertBalance(balancesByName.get("Vlad"), vlad.getId(), "Vlad", "0.00", "58.34", "-58.34");
+
+        assertMoney("200.00", totalOwed(result));
+    }
+
+    @Test
+    void previewSplit_shouldUseSharesSplitRuleForCategory() {
+        Event event = createEvent("Shares category split");
+
+        Participant sorin = createParticipant(event, "Sorin", true);
+        Participant ana = createParticipant(event, "Ana", true);
+        Participant vlad = createParticipant(event, "Vlad", true);
+
+        Expense lidl = createExpense(event, "Lidl", "200.00", ExpenseCategory.GROCERIES);
+        addExpensePayment(lidl, sorin, "200.00");
+
+        addExpenseItem(lidl, "bere", "10", "10.00", "100.00", ExpenseCategory.ALCOHOL);
+        addExpenseItem(lidl, "vin", "2", "25.00", "50.00", ExpenseCategory.ALCOHOL);
+        addExpenseItem(lidl, "paine", "10", "5.00", "50.00", ExpenseCategory.FOOD);
+
+        Map<Participant, String> shares = new LinkedHashMap<>();
+        shares.put(sorin, "2");
+        shares.put(ana, "1");
+        shares.put(vlad, "1");
+
+        createCategorySharesSplitRule(event, ExpenseCategory.ALCOHOL, shares);
+
+        SplitPreviewDTO result = splitService.previewSplit(event.getId(), null);
+
+        Map<String, PersonBalanceDTO> balancesByName = balancesByName(result);
+
+        /*
+         * ALCOHOL total 150 split shares 2:1:1
+         * Sorin 75, Ana 37.50, Vlad 37.50
+         *
+         * paine 50 default equal
+         * Sorin 16.66, Ana 16.66, Vlad 16.68
+         */
+        assertBalance(balancesByName.get("Sorin"), sorin.getId(), "Sorin", "200.00", "91.66", "108.34");
+        assertBalance(balancesByName.get("Ana"), ana.getId(), "Ana", "0.00", "54.16", "-54.16");
+        assertBalance(balancesByName.get("Vlad"), vlad.getId(), "Vlad", "0.00", "54.18", "-54.18");
+
+        assertMoney("200.00", totalOwed(result));
+    }
+
+    @Test
+    void getSettlementTransactions_shouldUseSharesSplitRule() {
+        Event event = createEvent("Shares settlement");
+
+        Participant sorin = createParticipant(event, "Sorin", true);
+        Participant ana = createParticipant(event, "Ana", true);
+        Participant vlad = createParticipant(event, "Vlad", true);
+
+        Expense cazare = createExpense(event, "Cazare", "1000.00", ExpenseCategory.ACCOMMODATION);
+        addExpensePayment(cazare, sorin, "1000.00");
+
+        Map<Participant, String> shares = new LinkedHashMap<>();
+        shares.put(sorin, "2");
+        shares.put(ana, "1");
+        shares.put(vlad, "1");
+
+        createExpenseSharesSplitRule(event, cazare, shares);
+
+        SettlementViewDTO settlement = splitService.getSettlementTransactions(event.getId());
+
+        assertNotNull(settlement);
+        assertEquals(event.getId(), settlement.getEventId());
+        assertMoney("500.00", sumTransactions(settlement.getTransactions()));
+
+        Map<String, BigDecimal> paidByDebtor = paidByDebtor(settlement);
+        Map<String, BigDecimal> receivedByCreditor = receivedByCreditor(settlement);
+
+        assertMoney("250.00", paidByDebtor.get("Ana"));
+        assertMoney("250.00", paidByDebtor.get("Vlad"));
+        assertMoney("500.00", receivedByCreditor.get("Sorin"));
+    }
+
     /// helpers
 
     private Event createEvent(String name) {
@@ -850,6 +990,66 @@ class SplitServiceIntegrationTest {
 
         percentages.forEach((participant, percentage) ->
                 splitRule.addParticipant(participant, new BigDecimal(percentage))
+        );
+
+        return splitRuleRepository.saveAndFlush(splitRule);
+    }
+
+    private SplitRule createExpenseSharesSplitRule(
+            Event event,
+            Expense expense,
+            Map<Participant, String> shares
+    ) {
+        SplitRule splitRule = new SplitRule();
+        splitRule.setEvent(event);
+        splitRule.setTargetExpense(expense);
+        splitRule.setRuleType(SplitRuleType.EXPENSE_SPLIT);
+        splitRule.setTargetType(SplitTargetType.EXPENSE);
+        splitRule.setSplitMethod(SplitMethod.SHARES);
+        splitRule.setActive(true);
+
+        shares.forEach((participant, shareValue) ->
+                splitRule.addParticipant(participant, new BigDecimal(shareValue))
+        );
+
+        return splitRuleRepository.saveAndFlush(splitRule);
+    }
+
+    private SplitRule createItemSharesSplitRule(
+            Event event,
+            ExpenseItem item,
+            Map<Participant, String> shares
+    ) {
+        SplitRule splitRule = new SplitRule();
+        splitRule.setEvent(event);
+        splitRule.setTargetExpenseItem(item);
+        splitRule.setRuleType(SplitRuleType.ITEM_SPLIT);
+        splitRule.setTargetType(SplitTargetType.ITEM);
+        splitRule.setSplitMethod(SplitMethod.SHARES);
+        splitRule.setActive(true);
+
+        shares.forEach((participant, shareValue) ->
+                splitRule.addParticipant(participant, new BigDecimal(shareValue))
+        );
+
+        return splitRuleRepository.saveAndFlush(splitRule);
+    }
+
+    private SplitRule createCategorySharesSplitRule(
+            Event event,
+            ExpenseCategory category,
+            Map<Participant, String> shares
+    ) {
+        SplitRule splitRule = new SplitRule();
+        splitRule.setEvent(event);
+        splitRule.setTargetCategory(category);
+        splitRule.setRuleType(SplitRuleType.CATEGORY_SPLIT);
+        splitRule.setTargetType(SplitTargetType.CATEGORY);
+        splitRule.setSplitMethod(SplitMethod.SHARES);
+        splitRule.setActive(true);
+
+        shares.forEach((participant, shareValue) ->
+                splitRule.addParticipant(participant, new BigDecimal(shareValue))
         );
 
         return splitRuleRepository.saveAndFlush(splitRule);
