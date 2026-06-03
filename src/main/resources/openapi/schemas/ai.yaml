@@ -16,7 +16,7 @@ AiInstructionResponseDTO:
     proposedRules:
       type: array
       items:
-        $ref: './split.yaml#/SplitRuleDTO'
+        $ref: './split-rule.yaml#/SplitRuleViewDTO'
 
 AiSplitPlanViewDTO:
   type: object
@@ -27,4 +27,4 @@ AiSplitPlanViewDTO:
     rules:
       type: array
       items:
-        $ref: './split.yaml#/SplitRuleDTO'
+        $ref: './split-rule.yaml#/SplitRuleViewDTO'

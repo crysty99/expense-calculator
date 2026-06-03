@@ -167,8 +167,6 @@ components:
       $ref: './schemas/split.yaml#/SplitTargetType'
     SplitMethod:
       $ref: './schemas/split.yaml#/SplitMethod'
-    SplitRuleDTO:
-      $ref: './schemas/split.yaml#/SplitRuleDTO'
     SplitPreviewDTO:
       $ref: './schemas/split.yaml#/SplitPreviewDTO'
     PersonBalanceDTO:
