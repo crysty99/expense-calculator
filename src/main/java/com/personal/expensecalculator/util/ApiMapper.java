@@ -1,15 +1,7 @@
 package com.personal.expensecalculator.util;
 
-import com.personal.expensecalculator.model.Event;
-import com.personal.expensecalculator.model.Expense;
-import com.personal.expensecalculator.model.ExpenseItem;
-import com.personal.expensecalculator.model.ExpensePayment;
-import com.personal.expensecalculator.model.Participant;
-import com.personal.generated.model.EventViewDTO;
-import com.personal.generated.model.ExpenseItemDTO;
-import com.personal.generated.model.ExpensePaymentViewDTO;
-import com.personal.generated.model.ExpenseViewDTO;
-import com.personal.generated.model.ParticipantViewDTO;
+import com.personal.expensecalculator.model.*;
+import com.personal.generated.model.*;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -93,6 +85,22 @@ public final class ApiMapper {
         dto.setPaidByParticipantName(payment.getPaidByParticipant().getDisplayName());
         dto.setAmount(payment.getAmount());
         dto.setNote(payment.getNote());
+
+        return dto;
+    }
+
+    public static SettlementAdjustmentViewDTO toSettlementAdjustmentViewDTO(SettlementAdjustment adjustment) {
+        SettlementAdjustmentViewDTO dto = new SettlementAdjustmentViewDTO();
+
+        dto.setId(adjustment.getId());
+        dto.setEventId(adjustment.getEvent().getId());
+        dto.setFromParticipantId(adjustment.getFromParticipant().getId());
+        dto.setFromParticipantName(adjustment.getFromParticipant().getDisplayName());
+        dto.setToParticipantId(adjustment.getToParticipant().getId());
+        dto.setToParticipantName(adjustment.getToParticipant().getDisplayName());
+        dto.setAmount(adjustment.getAmount());
+        dto.setNote(adjustment.getNote());
+        dto.setActive(adjustment.isActive());
 
         return dto;
     }

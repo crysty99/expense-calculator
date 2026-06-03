@@ -4,14 +4,10 @@ import com.personal.expensecalculator.dto.BalanceCalculationDTO;
 import com.personal.expensecalculator.dto.CostAllocationDTO;
 import com.personal.expensecalculator.dto.CostAllocationSourceType;
 import com.personal.expensecalculator.exceptions.BusinessException;
-import com.personal.expensecalculator.model.Expense;
-import com.personal.expensecalculator.model.ExpenseItem;
-import com.personal.expensecalculator.model.ExpensePayment;
-import com.personal.expensecalculator.model.Participant;
-import com.personal.expensecalculator.model.SplitRule;
-import com.personal.expensecalculator.model.SplitRuleParticipant;
+import com.personal.expensecalculator.model.*;
 import com.personal.expensecalculator.repository.ExpenseRepository;
 import com.personal.expensecalculator.repository.ParticipantRepository;
+import com.personal.expensecalculator.repository.SettlementAdjustmentRepository;
 import com.personal.expensecalculator.repository.SplitRuleRepository;
 import com.personal.expensecalculator.service.split.SplitAllocationStrategyResolver;
 import com.personal.expensecalculator.util.MoneyUtils;
@@ -45,6 +41,7 @@ public class SplitService {
     private final EventService eventService;
     private final SplitAllocationStrategyResolver splitAllocationStrategyResolver;
     private final SettlementService settlementService;
+    private final SettlementAdjustmentRepository settlementAdjustmentRepository;
 
     public SplitPreviewDTO previewSplit(Long eventId, Long draftPlanId) {
         List<BalanceCalculationDTO> balances = calculateBalances(eventId);
@@ -118,6 +115,8 @@ public class SplitService {
         }
 
         applyCostAllocations(costAllocations, balances);
+
+        applySettlementAdjustments(eventId, balances);
 
         return balances.values().stream()
                 .map(MutableBalance::toCalculationDTO)
@@ -427,6 +426,33 @@ public class SplitService {
         return allocations;
     }
 
+    private void applySettlementAdjustments(Long eventId, Map<Long, MutableBalance> balances) {
+        List<SettlementAdjustment> adjustments =
+                settlementAdjustmentRepository.findAllActiveByEventIdWithParticipants(eventId);
+
+        for (SettlementAdjustment adjustment : adjustments) {
+            MutableBalance fromBalance = balances.get(adjustment.getFromParticipant().getId());
+            MutableBalance toBalance = balances.get(adjustment.getToParticipant().getId());
+
+            if (fromBalance == null) {
+                throw new BusinessException(
+                        "Settlement adjustment from participant is not active: "
+                                + adjustment.getFromParticipant().getDisplayName()
+                );
+            }
+
+            if (toBalance == null) {
+                throw new BusinessException(
+                        "Settlement adjustment to participant is not active: "
+                                + adjustment.getToParticipant().getDisplayName()
+                );
+            }
+
+            fromBalance.applyOutgoingSettlementAdjustment(adjustment.getAmount());
+            toBalance.applyIncomingSettlementAdjustment(adjustment.getAmount());
+        }
+    }
+
     private void applyCostAllocations(
             List<CostAllocationDTO> costAllocations,
             Map<Long, MutableBalance> balances
@@ -465,6 +491,7 @@ public class SplitService {
         private final String participantName;
         private BigDecimal paidAmount = MoneyUtils.zero();
         private BigDecimal owedAmount = MoneyUtils.zero();
+        private BigDecimal recordedSettlementAdjustment = MoneyUtils.zero();
 
         private MutableBalance(Long participantId, String participantName) {
             this.participantId = participantId;
@@ -479,10 +506,26 @@ public class SplitService {
             owedAmount = MoneyUtils.normalize(owedAmount.add(MoneyUtils.normalize(amount)));
         }
 
+        private void applyOutgoingSettlementAdjustment(BigDecimal amount) {
+            recordedSettlementAdjustment = MoneyUtils.normalize(
+                    recordedSettlementAdjustment.add(MoneyUtils.normalize(amount))
+            );
+        }
+
+        private void applyIncomingSettlementAdjustment(BigDecimal amount) {
+            recordedSettlementAdjustment = MoneyUtils.normalize(
+                    recordedSettlementAdjustment.subtract(MoneyUtils.normalize(amount))
+            );
+        }
+
         private BalanceCalculationDTO toCalculationDTO() {
             BigDecimal normalizedPaid = MoneyUtils.normalize(paidAmount);
             BigDecimal normalizedOwed = MoneyUtils.normalize(owedAmount);
-            BigDecimal netBalance = MoneyUtils.normalize(normalizedPaid.subtract(normalizedOwed));
+            BigDecimal normalizedAdjustment = MoneyUtils.normalize(recordedSettlementAdjustment);
+
+            BigDecimal netBalance = MoneyUtils.normalize(
+                    normalizedPaid.subtract(normalizedOwed).add(normalizedAdjustment)
+            );
 
             return new BalanceCalculationDTO(
                     participantId,

@@ -1,0 +1,26 @@
+SettlementAdjustmentCreateDTO:
+  type: object
+  required:
+    - eventId
+    - fromParticipantId
+    - toParticipantId
+    - amount
+  properties:
+    eventId: { type: integer, format: int64 }
+    fromParticipantId: { type: integer, format: int64 }
+    toParticipantId: { type: integer, format: int64 }
+    amount: { type: number, minimum: 0.01 }
+    note: { type: string, maxLength: 1000 }
+
+SettlementAdjustmentViewDTO:
+  type: object
+  properties:
+    id: { type: integer, format: int64 }
+    eventId: { type: integer, format: int64 }
+    fromParticipantId: { type: integer, format: int64 }
+    fromParticipantName: { type: string }
+    toParticipantId: { type: integer, format: int64 }
+    toParticipantName: { type: string }
+    amount: { type: number }
+    note: { type: string }
+    active: { type: boolean }

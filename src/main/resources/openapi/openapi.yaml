@@ -20,6 +20,8 @@ tags:
     description: Operations for expense payments
   - name: EventReadinessManagement
     description: Operations for validating whether an event can be settled
+  - name: SettlementAdjustmentManagement
+    description: Operations for already recorded settlement adjustments
 
 paths:
   /createEvent:
@@ -77,6 +79,13 @@ paths:
 
   /validateEventReadiness:
     $ref: './paths/event-readiness-management.yaml#/validateEventReadiness'
+
+  /recordSettlementAdjustment:
+    $ref: './paths/settlement-adjustment-management.yaml#/recordSettlementAdjustment'
+  /listSettlementAdjustmentsByEvent:
+    $ref: './paths/settlement-adjustment-management.yaml#/listSettlementAdjustmentsByEvent'
+  /deleteSettlementAdjustment:
+    $ref: './paths/settlement-adjustment-management.yaml#/deleteSettlementAdjustment'
 
 components:
   responses:
@@ -176,3 +185,8 @@ components:
       $ref: './schemas/event-readiness.yaml#/EventReadinessIssueDTO'
     EventReadinessDTO:
       $ref: './schemas/event-readiness.yaml#/EventReadinessDTO'
+
+    SettlementAdjustmentCreateDTO:
+      $ref: './schemas/settlement-adjustment.yaml#/SettlementAdjustmentCreateDTO'
+    SettlementAdjustmentViewDTO:
+      $ref: './schemas/settlement-adjustment.yaml#/SettlementAdjustmentViewDTO'
