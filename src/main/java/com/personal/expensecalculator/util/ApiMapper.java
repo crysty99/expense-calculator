@@ -105,6 +105,55 @@ public final class ApiMapper {
         return dto;
     }
 
+    public static SettlementSnapshotViewDTO toSettlementSnapshotViewDTO(SettlementSnapshot snapshot) {
+        SettlementSnapshotViewDTO dto = new SettlementSnapshotViewDTO();
+
+        dto.setId(snapshot.getId());
+        dto.setEventId(snapshot.getEvent().getId());
+        dto.setCreatedAt(snapshot.getCreatedAt());
+        dto.setTotalPaidAmount(snapshot.getTotalPaidAmount());
+        dto.setTotalOwedAmount(snapshot.getTotalOwedAmount());
+        dto.setTotalSettlementAmount(snapshot.getTotalSettlementAmount());
+
+        dto.setBalances(snapshot.getBalances() == null
+                ? List.of()
+                : snapshot.getBalances().stream()
+                .map(ApiMapper::toSettlementSnapshotBalanceDTO)
+                .toList());
+
+        dto.setTransactions(snapshot.getTransactions() == null
+                ? List.of()
+                : snapshot.getTransactions().stream()
+                .map(ApiMapper::toSettlementSnapshotTransactionDTO)
+                .toList());
+
+        return dto;
+    }
+
+    private static SettlementSnapshotBalanceDTO toSettlementSnapshotBalanceDTO(SettlementSnapshotBalance balance) {
+        SettlementSnapshotBalanceDTO dto = new SettlementSnapshotBalanceDTO();
+
+        dto.setParticipantId(balance.getParticipant().getId());
+        dto.setParticipantName(balance.getParticipantName());
+        dto.setPaidAmount(balance.getPaidAmount());
+        dto.setOwedAmount(balance.getOwedAmount());
+        dto.setNetBalance(balance.getNetBalance());
+
+        return dto;
+    }
+
+    private static SettlementSnapshotTransactionDTO toSettlementSnapshotTransactionDTO(SettlementSnapshotTransaction transaction) {
+        SettlementSnapshotTransactionDTO dto = new SettlementSnapshotTransactionDTO();
+
+        dto.setFromParticipantId(transaction.getFromParticipant().getId());
+        dto.setFromParticipantName(transaction.getFromParticipantName());
+        dto.setToParticipantId(transaction.getToParticipant().getId());
+        dto.setToParticipantName(transaction.getToParticipantName());
+        dto.setAmount(transaction.getAmount());
+
+        return dto;
+    }
+
     public static BigDecimal safeAmount(BigDecimal amount) {
         return amount == null ? MoneyUtils.zero() : amount;
     }

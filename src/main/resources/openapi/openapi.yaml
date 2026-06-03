@@ -22,6 +22,8 @@ tags:
     description: Operations for validating whether an event can be settled
   - name: SettlementAdjustmentManagement
     description: Operations for already recorded settlement adjustments
+  - name: SettlementSnapshotManagement
+    description: Operations for finalized settlement snapshots
 
 paths:
   /createEvent:
@@ -86,6 +88,12 @@ paths:
     $ref: './paths/settlement-adjustment-management.yaml#/listSettlementAdjustmentsByEvent'
   /deleteSettlementAdjustment:
     $ref: './paths/settlement-adjustment-management.yaml#/deleteSettlementAdjustment'
+
+  /finalizeSettlement:
+    $ref: './paths/settlement-snapshot-management.yaml#/finalizeSettlement'
+  /listSettlementSnapshotsByEvent:
+    $ref: './paths/settlement-snapshot-management.yaml#/listSettlementSnapshotsByEvent'
+
 
 components:
   responses:
@@ -190,3 +198,11 @@ components:
       $ref: './schemas/settlement-adjustment.yaml#/SettlementAdjustmentCreateDTO'
     SettlementAdjustmentViewDTO:
       $ref: './schemas/settlement-adjustment.yaml#/SettlementAdjustmentViewDTO'
+
+    SettlementSnapshotBalanceDTO:
+      $ref: './schemas/settlement-snapshot.yaml#/SettlementSnapshotBalanceDTO'
+
+    SettlementSnapshotTransactionDTO:
+      $ref: './schemas/settlement-snapshot.yaml#/SettlementSnapshotTransactionDTO'
+    SettlementSnapshotViewDTO:
+      $ref: './schemas/settlement-snapshot.yaml#/SettlementSnapshotViewDTO'
