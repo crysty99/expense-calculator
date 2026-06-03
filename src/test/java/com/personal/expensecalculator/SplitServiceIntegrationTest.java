@@ -451,6 +451,114 @@ class SplitServiceIntegrationTest {
         assertTrue(exception.getMessage().contains("inactive") || exception.getMessage().contains("invalid"));
     }
 
+    @Test
+    void previewSplit_shouldUseCategoryRuleForItemsWithoutItemRule() {
+        Event event = createEvent("Category rule for items");
+
+        Participant sorin = createParticipant(event, "Sorin", true);
+        Participant ana = createParticipant(event, "Ana", true);
+        Participant vlad = createParticipant(event, "Vlad", true);
+
+        Expense lidl = createExpense(event, "Lidl", "180.00", ExpenseCategory.GROCERIES);
+        addExpensePayment(lidl, sorin, "180.00");
+
+        addExpenseItem(lidl, "bere", "10", "10.00", "100.00", ExpenseCategory.ALCOHOL);
+        addExpenseItem(lidl, "paine", "4", "5.00", "20.00", ExpenseCategory.FOOD);
+        addExpenseItem(lidl, "suc", "6", "10.00", "60.00", ExpenseCategory.DRINKS);
+
+        createCategorySplitRule(event, ExpenseCategory.ALCOHOL, List.of(sorin, vlad));
+
+        SplitPreviewDTO result = splitService.previewSplit(event.getId(), null);
+
+        Map<String, PersonBalanceDTO> balancesByName = balancesByName(result);
+
+        assertBalance(balancesByName.get("Sorin"), sorin.getId(), "Sorin", "180.00", "76.66", "103.34");
+        assertBalance(balancesByName.get("Ana"), ana.getId(), "Ana", "0.00", "26.66", "-26.66");
+        assertBalance(balancesByName.get("Vlad"), vlad.getId(), "Vlad", "0.00", "76.68", "-76.68");
+
+        assertMoney("180.00", totalOwed(result));
+    }
+
+    @Test
+    void previewSplit_shouldUseItemRuleBeforeCategoryRule() {
+        Event event = createEvent("Item rule before category rule");
+
+        Participant sorin = createParticipant(event, "Sorin", true);
+        Participant ana = createParticipant(event, "Ana", true);
+        Participant vlad = createParticipant(event, "Vlad", true);
+
+        Expense lidl = createExpense(event, "Lidl", "160.00", ExpenseCategory.GROCERIES);
+        addExpensePayment(lidl, sorin, "160.00");
+
+        ExpenseItem bere = addExpenseItem(lidl, "bere", "10", "10.00", "100.00", ExpenseCategory.ALCOHOL);
+        addExpenseItem(lidl, "vin", "3", "20.00", "60.00", ExpenseCategory.ALCOHOL);
+
+        createCategorySplitRule(event, ExpenseCategory.ALCOHOL, List.of(sorin, vlad));
+        createItemSplitRule(event, bere, List.of(ana, vlad));
+
+        SplitPreviewDTO result = splitService.previewSplit(event.getId(), null);
+
+        Map<String, PersonBalanceDTO> balancesByName = balancesByName(result);
+
+        assertBalance(balancesByName.get("Sorin"), sorin.getId(), "Sorin", "160.00", "30.00", "130.00");
+        assertBalance(balancesByName.get("Ana"), ana.getId(), "Ana", "0.00", "50.00", "-50.00");
+        assertBalance(balancesByName.get("Vlad"), vlad.getId(), "Vlad", "0.00", "80.00", "-80.00");
+
+        assertMoney("160.00", totalOwed(result));
+    }
+
+    @Test
+    void previewSplit_shouldUseCategoryRuleBeforeExpenseRuleForItems() {
+        Event event = createEvent("Category rule before expense rule");
+
+        Participant sorin = createParticipant(event, "Sorin", true);
+        Participant ana = createParticipant(event, "Ana", true);
+        Participant vlad = createParticipant(event, "Vlad", true);
+
+        Expense lidl = createExpense(event, "Lidl", "150.00", ExpenseCategory.GROCERIES);
+        addExpensePayment(lidl, sorin, "150.00");
+
+        addExpenseItem(lidl, "bere", "10", "10.00", "100.00", ExpenseCategory.ALCOHOL);
+        addExpenseItem(lidl, "paine", "10", "5.00", "50.00", ExpenseCategory.FOOD);
+
+        createExpenseSplitRule(event, lidl, List.of(sorin, ana));
+        createCategorySplitRule(event, ExpenseCategory.ALCOHOL, List.of(ana, vlad));
+
+        SplitPreviewDTO result = splitService.previewSplit(event.getId(), null);
+
+        Map<String, PersonBalanceDTO> balancesByName = balancesByName(result);
+
+        assertBalance(balancesByName.get("Sorin"), sorin.getId(), "Sorin", "150.00", "25.00", "125.00");
+        assertBalance(balancesByName.get("Ana"), ana.getId(), "Ana", "0.00", "75.00", "-75.00");
+        assertBalance(balancesByName.get("Vlad"), vlad.getId(), "Vlad", "0.00", "50.00", "-50.00");
+
+        assertMoney("150.00", totalOwed(result));
+    }
+
+    @Test
+    void previewSplit_shouldUseCategoryRuleForExpenseWithoutItems() {
+        Event event = createEvent("Category rule for expense without items");
+
+        Participant sorin = createParticipant(event, "Sorin", true);
+        Participant ana = createParticipant(event, "Ana", true);
+        Participant vlad = createParticipant(event, "Vlad", true);
+
+        Expense taxi = createExpense(event, "Taxi", "90.00", ExpenseCategory.TRANSPORT);
+        addExpensePayment(taxi, sorin, "90.00");
+
+        createCategorySplitRule(event, ExpenseCategory.TRANSPORT, List.of(ana, vlad));
+
+        SplitPreviewDTO result = splitService.previewSplit(event.getId(), null);
+
+        Map<String, PersonBalanceDTO> balancesByName = balancesByName(result);
+
+        assertBalance(balancesByName.get("Sorin"), sorin.getId(), "Sorin", "90.00", "0.00", "90.00");
+        assertBalance(balancesByName.get("Ana"), ana.getId(), "Ana", "0.00", "45.00", "-45.00");
+        assertBalance(balancesByName.get("Vlad"), vlad.getId(), "Vlad", "0.00", "45.00", "-45.00");
+
+        assertMoney("90.00", totalOwed(result));
+    }
+
     /// helpers
 
     private Event createEvent(String name) {
@@ -506,6 +614,24 @@ class SplitServiceIntegrationTest {
         splitRule.setTargetExpense(expense);
         splitRule.setRuleType(SplitRuleType.EXPENSE_SPLIT);
         splitRule.setTargetType(SplitTargetType.EXPENSE);
+        splitRule.setSplitMethod(SplitMethod.EQUAL);
+        splitRule.setActive(true);
+
+        participants.forEach(splitRule::addParticipant);
+
+        return splitRuleRepository.saveAndFlush(splitRule);
+    }
+
+    private SplitRule createCategorySplitRule(
+            Event event,
+            ExpenseCategory category,
+            List<Participant> participants
+    ) {
+        SplitRule splitRule = new SplitRule();
+        splitRule.setEvent(event);
+        splitRule.setTargetCategory(category);
+        splitRule.setRuleType(SplitRuleType.CATEGORY_SPLIT);
+        splitRule.setTargetType(SplitTargetType.CATEGORY);
         splitRule.setSplitMethod(SplitMethod.EQUAL);
         splitRule.setActive(true);
 
