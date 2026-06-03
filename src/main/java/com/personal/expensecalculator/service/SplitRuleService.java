@@ -34,7 +34,7 @@ public class SplitRuleService {
         SplitRule splitRule = createBaseRule(request, event);
 
         splitRuleTargetResolver.applyTarget(request, event, splitRule);
-        splitRuleParticipantResolver.applyParticipants(request.getParticipantIds(), event.getId(), splitRule);
+        splitRuleParticipantResolver.applyParticipants(request.getParticipants(), event.getId(), splitRule);
 
         SplitRule savedRule = splitRuleRepository.save(splitRule);
 
@@ -51,9 +51,9 @@ public class SplitRuleService {
             throw new BusinessException("Cannot update an inactive split rule.");
         }
 
-        if (request.getParticipantIds() != null) {
+        if (request.getParticipants() != null) {
             splitRuleParticipantResolver.applyParticipants(
-                    request.getParticipantIds(),
+                    request.getParticipants(),
                     splitRule.getEvent().getId(),
                     splitRule
             );

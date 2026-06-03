@@ -2,6 +2,7 @@ package com.personal.expensecalculator.util;
 
 import com.personal.expensecalculator.model.SplitRule;
 import com.personal.expensecalculator.model.SplitRuleParticipant;
+import com.personal.generated.model.SplitRuleParticipantDTO;
 import com.personal.generated.model.SplitRuleViewDTO;
 
 import java.util.List;
@@ -34,18 +35,21 @@ public final class SplitRuleMapper {
         dto.setActive(splitRule.isActive());
         dto.setNote(splitRule.getNote());
 
-        List<Long> participantIds = splitRule.getParticipants().stream()
-                .map(SplitRuleParticipant::getParticipant)
-                .map(participant -> participant.getId())
+        List<SplitRuleParticipantDTO> participants = splitRule.getParticipants().stream()
+                .map(SplitRuleMapper::toParticipantDTO)
                 .toList();
 
-        List<String> participantNames = splitRule.getParticipants().stream()
-                .map(SplitRuleParticipant::getParticipant)
-                .map(participant -> participant.getDisplayName())
-                .toList();
+        dto.setParticipants(participants);
 
-        dto.setParticipantIds(participantIds);
-        dto.setParticipantNames(participantNames);
+        return dto;
+    }
+
+    private static SplitRuleParticipantDTO toParticipantDTO(SplitRuleParticipant splitRuleParticipant) {
+        SplitRuleParticipantDTO dto = new SplitRuleParticipantDTO();
+
+        dto.setParticipantId(splitRuleParticipant.getParticipant().getId());
+        dto.setParticipantName(splitRuleParticipant.getParticipant().getDisplayName());
+        dto.setValue(splitRuleParticipant.getShareValue());
 
         return dto;
     }

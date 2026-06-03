@@ -20,6 +20,7 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -71,9 +72,15 @@ public class SplitRule {
     private List<SplitRuleParticipant> participants = new ArrayList<>();
 
     public void addParticipant(Participant participant) {
+        addParticipant(participant, null);
+    }
+
+    public void addParticipant(Participant participant, BigDecimal shareValue) {
         SplitRuleParticipant splitRuleParticipant = new SplitRuleParticipant();
         splitRuleParticipant.setSplitRule(this);
         splitRuleParticipant.setParticipant(participant);
+        splitRuleParticipant.setShareValue(shareValue);
+
         participants.add(splitRuleParticipant);
     }
 

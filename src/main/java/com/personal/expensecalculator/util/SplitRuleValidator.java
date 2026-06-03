@@ -3,23 +3,28 @@ package com.personal.expensecalculator.util;
 import com.personal.expensecalculator.exceptions.BusinessException;
 import com.personal.generated.model.SplitMethod;
 import com.personal.generated.model.SplitRuleCreateDTO;
+import com.personal.generated.model.SplitRuleParticipantDTO;
 import com.personal.generated.model.SplitRuleType;
 import com.personal.generated.model.SplitRuleUpdateDTO;
 import com.personal.generated.model.SplitTargetType;
 import org.springframework.stereotype.Component;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 @Component
 public class SplitRuleValidator {
 
     public void validateCreateRequest(SplitRuleCreateDTO request) {
         validateBaseCreateFields(request);
-        validateSupportedSplitMethod(request.getSplitMethod());
+        validateParticipantsForMethod(request.getSplitMethod(), request.getParticipants());
         validateRuleTargetCombination(request);
     }
 
     public void validateUpdateRequest(SplitRuleUpdateDTO request) {
-        if (request.getParticipantIds() != null && request.getParticipantIds().isEmpty()) {
-            throw new BusinessException("At least one participant is required.");
+        if (request.getParticipants() != null) {
+            validateParticipantsForUpdate(request.getParticipants());
         }
     }
 
@@ -40,14 +45,49 @@ public class SplitRuleValidator {
             throw new BusinessException("Split method is required.");
         }
 
-        if (request.getParticipantIds() == null || request.getParticipantIds().isEmpty()) {
+        if (request.getParticipants() == null || request.getParticipants().isEmpty()) {
             throw new BusinessException("At least one participant is required.");
         }
     }
 
-    private void validateSupportedSplitMethod(SplitMethod splitMethod) {
-        if (splitMethod != SplitMethod.EQUAL) {
-            throw new BusinessException("Only EQUAL split method is supported for now.");
+    private void validateParticipantsForUpdate(List<SplitRuleParticipantDTO> participants) {
+        if (participants.isEmpty()) {
+            throw new BusinessException("At least one participant is required.");
+        }
+
+        validateParticipantIds(participants);
+    }
+
+    private void validateParticipantsForMethod(SplitMethod splitMethod, List<SplitRuleParticipantDTO> participants) {
+        validateParticipantIds(participants);
+
+        if (splitMethod == SplitMethod.EQUAL) {
+            validateEqualSplitParticipants(participants);
+            return;
+        }
+
+        throw new BusinessException("Only EQUAL split method is supported for now.");
+    }
+
+    private void validateParticipantIds(List<SplitRuleParticipantDTO> participants) {
+        Set<Long> uniqueParticipantIds = new HashSet<>();
+
+        for (SplitRuleParticipantDTO participant : participants) {
+            if (participant.getParticipantId() == null) {
+                throw new BusinessException("Participant id is required.");
+            }
+
+            if (!uniqueParticipantIds.add(participant.getParticipantId())) {
+                throw new BusinessException("Duplicate split rule participant id: " + participant.getParticipantId());
+            }
+        }
+    }
+
+    private void validateEqualSplitParticipants(List<SplitRuleParticipantDTO> participants) {
+        for (SplitRuleParticipantDTO participant : participants) {
+            if (participant.getValue() != null) {
+                throw new BusinessException("Participant value must not be provided for EQUAL split.");
+            }
         }
     }
 

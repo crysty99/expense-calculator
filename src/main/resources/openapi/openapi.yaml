@@ -179,6 +179,8 @@ components:
       $ref: './schemas/split-rule.yaml#/SplitRuleViewDTO'
     SplitRuleUpdateDTO:
       $ref: './schemas/split-rule.yaml#/SplitRuleUpdateDTO'
+    SplitRuleParticipantDTO:
+      $ref: './schemas/split-rule.yaml#/SplitRuleParticipantDTO'
 
     SettlementTransactionDTO:
       $ref: './schemas/settlement.yaml#/SettlementTransactionDTO'
