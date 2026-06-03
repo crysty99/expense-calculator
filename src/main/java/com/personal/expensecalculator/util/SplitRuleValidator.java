@@ -54,8 +54,10 @@ public class SplitRuleValidator {
     }
 
     private void validateSupportedSplitMethod(SplitMethod splitMethod) {
-        if (splitMethod != SplitMethod.EQUAL && splitMethod != SplitMethod.PERCENTAGE) {
-            throw new BusinessException("Only EQUAL and PERCENTAGE split methods are supported for now.");
+        if (splitMethod != SplitMethod.EQUAL
+                && splitMethod != SplitMethod.PERCENTAGE
+                && splitMethod != SplitMethod.SHARES) {
+            throw new BusinessException("Only EQUAL, PERCENTAGE and SHARES split methods are supported for now.");
         }
     }
 
@@ -77,6 +79,11 @@ public class SplitRuleValidator {
 
         if (splitMethod == SplitMethod.PERCENTAGE) {
             validatePercentageSplitParticipants(participants);
+            return;
+        }
+
+        if (splitMethod == SplitMethod.SHARES) {
+            validateSharesSplitParticipants(participants);
         }
     }
 
@@ -119,6 +126,18 @@ public class SplitRuleValidator {
 
         if (totalPercentage.compareTo(new BigDecimal("100")) != 0) {
             throw new BusinessException("Percentage split values must total 100.");
+        }
+    }
+
+    private void validateSharesSplitParticipants(List<SplitRuleParticipantDTO> participants) {
+        for (SplitRuleParticipantDTO participant : participants) {
+            if (participant.getValue() == null) {
+                throw new BusinessException("Participant value is required for SHARES split.");
+            }
+
+            if (participant.getValue().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new BusinessException("Participant shares value must be greater than zero.");
+            }
         }
     }
 

@@ -256,7 +256,8 @@ public class SplitService {
 
     private boolean isSupportedSplitMethod(SplitRule rule) {
         return rule.getSplitMethod() == SplitMethod.EQUAL
-                || rule.getSplitMethod() == SplitMethod.PERCENTAGE;
+                || rule.getSplitMethod() == SplitMethod.PERCENTAGE
+                || rule.getSplitMethod() == SplitMethod.SHARES;
     }
 
     private List<CostAllocationDTO> resolveExpenseItemAllocations(
