@@ -10,6 +10,7 @@ SplitRuleCreateDTO:
     eventId: { type: integer, format: int64 }
     targetExpenseId: { type: integer, format: int64, description: Required when ruleType is EXPENSE_SPLIT. }
     targetExpenseItemId: { type: integer, format: int64, description: Required when ruleType is ITEM_SPLIT. }
+    targetCategory: { $ref: './expense.yaml#/ExpenseCategory' }
     ruleType: { $ref: './split.yaml#/SplitRuleType' }
     targetType: { $ref: './split.yaml#/SplitTargetType' }
     splitMethod: { $ref: './split.yaml#/SplitMethod' }
@@ -31,6 +32,7 @@ SplitRuleViewDTO:
     targetExpenseTitle: { type: string }
     targetExpenseItemId: { type: integer, format: int64 }
     targetExpenseItemName: { type: string }
+    targetCategory: { $ref: './expense.yaml#/ExpenseCategory' }
     ruleType: { $ref: './split.yaml#/SplitRuleType' }
     targetType: { $ref: './split.yaml#/SplitTargetType' }
     splitMethod: { $ref: './split.yaml#/SplitMethod' }

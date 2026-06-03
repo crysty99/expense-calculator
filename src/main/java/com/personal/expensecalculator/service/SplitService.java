@@ -11,13 +11,7 @@ import com.personal.expensecalculator.repository.SettlementAdjustmentRepository;
 import com.personal.expensecalculator.repository.SplitRuleRepository;
 import com.personal.expensecalculator.service.split.SplitAllocationStrategyResolver;
 import com.personal.expensecalculator.util.MoneyUtils;
-import com.personal.generated.model.PersonBalanceDTO;
-import com.personal.generated.model.SettlementTransactionDTO;
-import com.personal.generated.model.SettlementViewDTO;
-import com.personal.generated.model.SplitMethod;
-import com.personal.generated.model.SplitPreviewDTO;
-import com.personal.generated.model.SplitRuleType;
-import com.personal.generated.model.SplitTargetType;
+import com.personal.generated.model.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -88,6 +82,7 @@ public class SplitService {
 
         Map<Long, SplitRule> expenseRulesByExpenseId = loadExpenseSplitRulesByExpenseId(activeRules);
         Map<Long, SplitRule> itemRulesByItemId = loadItemSplitRulesByItemId(activeRules);
+        Map<ExpenseCategory, SplitRule> categoryRulesByCategory = loadCategorySplitRulesByCategory(activeRules);
 
         List<CostAllocationDTO> costAllocations = new ArrayList<>();
 
@@ -102,14 +97,16 @@ public class SplitService {
                         activeParticipants,
                         activeParticipantsById,
                         expenseRulesByExpenseId,
-                        itemRulesByItemId
+                        itemRulesByItemId,
+                        categoryRulesByCategory
                 ));
             } else {
                 costAllocations.addAll(resolveExpenseAllocation(
                         expense,
                         activeParticipants,
                         activeParticipantsById,
-                        expenseRulesByExpenseId
+                        expenseRulesByExpenseId,
+                        categoryRulesByCategory
                 ));
             }
         }
@@ -219,6 +216,25 @@ public class SplitService {
                 ));
     }
 
+    private Map<ExpenseCategory, SplitRule> loadCategorySplitRulesByCategory(List<SplitRule> activeRules) {
+        return activeRules.stream()
+                .filter(rule -> rule.getRuleType() == SplitRuleType.CATEGORY_SPLIT)
+                .filter(rule -> rule.getTargetType() == SplitTargetType.CATEGORY)
+                .filter(rule -> rule.getSplitMethod() == SplitMethod.EQUAL)
+                .filter(rule -> rule.getTargetCategory() != null)
+                .collect(Collectors.toMap(
+                        SplitRule::getTargetCategory,
+                        Function.identity(),
+                        (first, second) -> {
+                            throw new BusinessException(
+                                    "Multiple active split rules found for category: "
+                                            + first.getTargetCategory()
+                            );
+                        },
+                        LinkedHashMap::new
+                ));
+    }
+
     private Map<Long, SplitRule> loadItemSplitRulesByItemId(List<SplitRule> activeRules) {
         return activeRules.stream()
                 .filter(rule -> rule.getRuleType() == SplitRuleType.ITEM_SPLIT)
@@ -243,7 +259,8 @@ public class SplitService {
             List<Participant> defaultActiveParticipants,
             Map<Long, Participant> activeParticipantsById,
             Map<Long, SplitRule> expenseRulesByExpenseId,
-            Map<Long, SplitRule> itemRulesByItemId
+            Map<Long, SplitRule> itemRulesByItemId,
+            Map<ExpenseCategory, SplitRule> categoryRulesByCategory
     ) {
         List<CostAllocationDTO> allocations = new ArrayList<>();
 
@@ -256,7 +273,8 @@ public class SplitService {
                     defaultActiveParticipants,
                     activeParticipantsById,
                     expenseRulesByExpenseId,
-                    itemRulesByItemId
+                    itemRulesByItemId,
+                    categoryRulesByCategory
             );
 
             allocations.addAll(allocateAmount(
@@ -276,13 +294,15 @@ public class SplitService {
             Expense expense,
             List<Participant> defaultActiveParticipants,
             Map<Long, Participant> activeParticipantsById,
-            Map<Long, SplitRule> expenseRulesByExpenseId
+            Map<Long, SplitRule> expenseRulesByExpenseId,
+            Map<ExpenseCategory, SplitRule> categoryRulesByCategory
     ) {
         SplitResolution resolution = resolveExpenseSplit(
                 expense,
                 defaultActiveParticipants,
                 activeParticipantsById,
-                expenseRulesByExpenseId
+                expenseRulesByExpenseId,
+                categoryRulesByCategory
         );
 
         return allocateAmount(
@@ -312,7 +332,8 @@ public class SplitService {
             List<Participant> defaultActiveParticipants,
             Map<Long, Participant> activeParticipantsById,
             Map<Long, SplitRule> expenseRulesByExpenseId,
-            Map<Long, SplitRule> itemRulesByItemId
+            Map<Long, SplitRule> itemRulesByItemId,
+            Map<ExpenseCategory, SplitRule> categoryRulesByCategory
     ) {
         SplitRule itemRule = itemRulesByItemId.get(item.getId());
 
@@ -320,6 +341,15 @@ public class SplitService {
             return new SplitResolution(
                     resolveParticipantsFromRule(itemRule, activeParticipantsById, "expense item: " + item.getName()),
                     itemRule
+            );
+        }
+
+        SplitRule categoryRule = categoryRulesByCategory.get(item.getCategory());
+
+        if (categoryRule != null) {
+            return new SplitResolution(
+                    resolveParticipantsFromRule(categoryRule, activeParticipantsById, "category: " + item.getCategory()),
+                    categoryRule
             );
         }
 
@@ -339,18 +369,28 @@ public class SplitService {
             Expense expense,
             List<Participant> defaultActiveParticipants,
             Map<Long, Participant> activeParticipantsById,
-            Map<Long, SplitRule> expenseRulesByExpenseId
+            Map<Long, SplitRule> expenseRulesByExpenseId,
+            Map<ExpenseCategory, SplitRule> categoryRulesByCategory
     ) {
-        SplitRule rule = expenseRulesByExpenseId.get(expense.getId());
+        SplitRule categoryRule = categoryRulesByCategory.get(expense.getCategory());
 
-        if (rule == null) {
-            return new SplitResolution(defaultActiveParticipants, null);
+        if (categoryRule != null) {
+            return new SplitResolution(
+                    resolveParticipantsFromRule(categoryRule, activeParticipantsById, "category: " + expense.getCategory()),
+                    categoryRule
+            );
         }
 
-        return new SplitResolution(
-                resolveParticipantsFromRule(rule, activeParticipantsById, "expense: " + expense.getTitle()),
-                rule
-        );
+        SplitRule expenseRule = expenseRulesByExpenseId.get(expense.getId());
+
+        if (expenseRule != null) {
+            return new SplitResolution(
+                    resolveParticipantsFromRule(expenseRule, activeParticipantsById, "expense: " + expense.getTitle()),
+                    expenseRule
+            );
+        }
+
+        return new SplitResolution(defaultActiveParticipants, null);
     }
 
     private List<Participant> resolveParticipantsFromRule(

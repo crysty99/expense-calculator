@@ -30,14 +30,24 @@ public class SplitRuleTargetResolver {
             return;
         }
 
-        throw new BusinessException("Unsupported split rule type: " + request.getRuleType());
+        if (request.getRuleType() == SplitRuleType.CATEGORY_SPLIT) {
+            applyCategoryTarget(request, event, splitRule);
+        }
     }
 
     private void applyExpenseTarget(SplitRuleCreateDTO request, Event event, SplitRule splitRule) {
         Expense expense = expenseService.getExpenseEntityById(request.getTargetExpenseId());
 
         validateExpenseBelongsToEvent(expense, event.getId());
-        validateNoDuplicateExpenseRule(request, event, expense);
+
+        if (splitRuleRepository.existsByEventIdAndTargetExpenseIdAndRuleTypeAndTargetTypeAndActiveTrue(
+                event.getId(),
+                expense.getId(),
+                request.getRuleType(),
+                request.getTargetType()
+        )) {
+            throw new BusinessException("An active split rule already exists for this expense.");
+        }
 
         splitRule.setTargetExpense(expense);
     }
@@ -46,35 +56,30 @@ public class SplitRuleTargetResolver {
         ExpenseItem item = expenseItemService.getExpenseItemEntityById(request.getTargetExpenseItemId());
 
         validateExpenseItemBelongsToEvent(item, event.getId());
-        validateNoDuplicateItemRule(request, event, item);
 
-        splitRule.setTargetExpenseItem(item);
-    }
-
-    private void validateNoDuplicateExpenseRule(SplitRuleCreateDTO request, Event event, Expense expense) {
-        boolean exists = splitRuleRepository.existsByEventIdAndTargetExpenseIdAndRuleTypeAndTargetTypeAndActiveTrue(
-                event.getId(),
-                expense.getId(),
-                request.getRuleType(),
-                request.getTargetType()
-        );
-
-        if (exists) {
-            throw new BusinessException("An active split rule already exists for this expense.");
-        }
-    }
-
-    private void validateNoDuplicateItemRule(SplitRuleCreateDTO request, Event event, ExpenseItem item) {
-        boolean exists = splitRuleRepository.existsByEventIdAndTargetExpenseItemIdAndRuleTypeAndTargetTypeAndActiveTrue(
+        if (splitRuleRepository.existsByEventIdAndTargetExpenseItemIdAndRuleTypeAndTargetTypeAndActiveTrue(
                 event.getId(),
                 item.getId(),
                 request.getRuleType(),
                 request.getTargetType()
-        );
-
-        if (exists) {
+        )) {
             throw new BusinessException("An active split rule already exists for this expense item.");
         }
+
+        splitRule.setTargetExpenseItem(item);
+    }
+
+    private void applyCategoryTarget(SplitRuleCreateDTO request, Event event, SplitRule splitRule) {
+        if (splitRuleRepository.existsByEventIdAndTargetCategoryAndRuleTypeAndTargetTypeAndActiveTrue(
+                event.getId(),
+                request.getTargetCategory(),
+                request.getRuleType(),
+                request.getTargetType()
+        )) {
+            throw new BusinessException("An active split rule already exists for this category.");
+        }
+
+        splitRule.setTargetCategory(request.getTargetCategory());
     }
 
     private void validateExpenseBelongsToEvent(Expense expense, Long eventId) {

@@ -1,6 +1,7 @@
 package com.personal.expensecalculator.repository;
 
 import com.personal.expensecalculator.model.SplitRule;
+import com.personal.generated.model.ExpenseCategory;
 import com.personal.generated.model.SplitRuleType;
 import com.personal.generated.model.SplitTargetType;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -32,16 +33,37 @@ public interface SplitRuleRepository extends JpaRepository<SplitRule, Long> {
             SplitTargetType targetType
     );
 
+    Optional<SplitRule> findByEventIdAndTargetExpenseItemIdAndRuleTypeAndTargetTypeAndActiveTrue(
+            Long eventId,
+            Long targetExpenseItemId,
+            SplitRuleType ruleType,
+            SplitTargetType targetType
+    );
+
+    boolean existsByEventIdAndTargetExpenseItemIdAndRuleTypeAndTargetTypeAndActiveTrue(
+            Long eventId,
+            Long targetExpenseItemId,
+            SplitRuleType ruleType,
+            SplitTargetType targetType
+    );
+
+    boolean existsByEventIdAndTargetCategoryAndRuleTypeAndTargetTypeAndActiveTrue(
+            Long eventId,
+            ExpenseCategory targetCategory,
+            SplitRuleType ruleType,
+            SplitTargetType targetType
+    );
+
     @Query("""
-        select distinct sr
-        from SplitRule sr
-        left join fetch sr.participants srp
-        left join fetch srp.participant
-        left join fetch sr.targetExpense
-        left join fetch sr.targetExpenseItem
-        where sr.event.id = :eventId
-          and sr.active = true
-        """)
+            select distinct sr
+            from SplitRule sr
+            left join fetch sr.participants srp
+            left join fetch srp.participant
+            left join fetch sr.targetExpense
+            left join fetch sr.targetExpenseItem
+            where sr.event.id = :eventId
+              and sr.active = true
+            """)
     List<SplitRule> findAllActiveByEventIdWithParticipants(Long eventId);
 
     @Query("""
@@ -58,20 +80,6 @@ public interface SplitRuleRepository extends JpaRepository<SplitRule, Long> {
     Optional<SplitRule> findActiveExpenseRuleWithParticipants(
             Long eventId,
             Long expenseId,
-            SplitRuleType ruleType,
-            SplitTargetType targetType
-    );
-
-    Optional<SplitRule> findByEventIdAndTargetExpenseItemIdAndRuleTypeAndTargetTypeAndActiveTrue(
-            Long eventId,
-            Long targetExpenseItemId,
-            SplitRuleType ruleType,
-            SplitTargetType targetType
-    );
-
-    boolean existsByEventIdAndTargetExpenseItemIdAndRuleTypeAndTargetTypeAndActiveTrue(
-            Long eventId,
-            Long targetExpenseItemId,
             SplitRuleType ruleType,
             SplitTargetType targetType
     );
