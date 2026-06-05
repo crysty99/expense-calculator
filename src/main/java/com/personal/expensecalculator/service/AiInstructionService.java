@@ -1,5 +1,6 @@
 package com.personal.expensecalculator.service;
 
+import com.personal.expensecalculator.dto.ai.AiEventContext;
 import com.personal.expensecalculator.model.AiConversation;
 import com.personal.expensecalculator.model.AiMessage;
 import com.personal.generated.model.AiInstructionRequestDTO;
@@ -14,14 +15,16 @@ import org.springframework.transaction.annotation.Transactional;
 public class AiInstructionService {
 
     private final AiConversationService aiConversationService;
-    private final EventReadinessService eventReadinessService;
+    private final AiEventContextBuilder aiEventContextBuilder;
 
     public AiInstructionResponseDTO processAiInstruction(AiInstructionRequestDTO request) {
         AiConversation conversation = aiConversationService.getOrCreateActiveConversation(request.getEventId());
 
         AiMessage userMessage = aiConversationService.addUserMessage(conversation, request.getMessage());
 
-        String assistantMessage = buildTemporaryAssistantMessage(userMessage.getContent());
+        AiEventContext context = aiEventContextBuilder.buildContext(request.getEventId());
+
+        String assistantMessage = buildTemporaryAssistantMessage(userMessage.getContent(), context);
 
         aiConversationService.addAssistantMessage(conversation, assistantMessage);
 
@@ -31,12 +34,25 @@ public class AiInstructionService {
         response.setClarificationNeeded(false);
         response.setRequiresConfirmation(false);
         response.setExecutedActions(java.util.List.of());
-        response.setReadiness(eventReadinessService.validateEventReadiness(request.getEventId()));
+        response.setReadiness(context.readiness());
 
         return response;
     }
 
-    private String buildTemporaryAssistantMessage(String userMessage) {
-        return "Am primit mesajul: \"" + userMessage + "\". Interpretarea AI și executarea acțiunilor vor fi adăugate în pasul următor.";
+    private String buildTemporaryAssistantMessage(
+            String userMessage,
+            AiEventContext context
+    ) {
+        return "Am primit mesajul: \""
+                + userMessage
+                + "\". Context încărcat pentru eventul \""
+                + context.event().name()
+                + "\": "
+                + context.participants().size()
+                + " participanți, "
+                + context.expenses().size()
+                + " expenses, "
+                + context.splitRules().size()
+                + " reguli active.";
     }
 }
