@@ -28,8 +28,6 @@ AiActionType:
     - DELETE_SPLIT_RULE
     - RECORD_SETTLEMENT_ADJUSTMENT
     - DELETE_SETTLEMENT_ADJUSTMENT
-    - PREVIEW_SPLIT
-    - GET_SETTLEMENT_TRANSACTIONS
 
 AiActionStatus:
   type: string
@@ -104,6 +102,10 @@ AiInstructionResponseDTO:
       $ref: '#/AiClarificationViewDTO'
     readiness:
       $ref: './event-readiness.yaml#/EventReadinessDTO'
+    preview:
+      $ref: './split.yaml#/SplitPreviewDTO'
+    settlement:
+      $ref: './settlement.yaml#/SettlementViewDTO'
 
 AiMessageViewDTO:
   type: object
