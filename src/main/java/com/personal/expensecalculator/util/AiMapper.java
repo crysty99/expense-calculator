@@ -61,9 +61,9 @@ public final class AiMapper {
         AiActionViewDTO dto = new AiActionViewDTO();
 
         dto.setId(action.getId());
-        dto.setType(AiActionType.fromValue(action.getActionType().name()));
-        dto.setStatus(AiActionStatus.fromValue(action.getStatus().name()));
-        dto.setSummary(buildActionSummary(action));
+        dto.setType(action.getActionType());
+        dto.setStatus(action.getStatus());
+        dto.setAssistantMessage(action.getAssistantMessage());
         dto.setResultEntityType(action.getResultEntityType());
         dto.setResultEntityId(action.getResultEntityId());
         dto.setErrorMessage(action.getErrorMessage());
@@ -80,22 +80,6 @@ public final class AiMapper {
         dto.setOptions(parseOptions(clarification.getOptionsJson()));
 
         return dto;
-    }
-
-    private static String buildActionSummary(AiAction action) {
-        if (action.getResultEntityType() != null && action.getResultEntityId() != null) {
-            return action.getActionType().name()
-                    + " -> "
-                    + action.getResultEntityType()
-                    + " "
-                    + action.getResultEntityId();
-        }
-
-        if (action.getErrorMessage() != null) {
-            return action.getActionType().name() + " failed";
-        }
-
-        return action.getActionType().name();
     }
 
     private static List<AiClarificationOptionDTO> parseOptions(String optionsJson) {

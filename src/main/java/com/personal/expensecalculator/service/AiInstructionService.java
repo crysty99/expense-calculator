@@ -5,20 +5,19 @@ import com.personal.expensecalculator.dto.ai.AiPlannedAction;
 import com.personal.expensecalculator.model.AiAction;
 import com.personal.expensecalculator.model.AiConversation;
 import com.personal.expensecalculator.model.AiMessage;
+import com.personal.expensecalculator.model.Event;
 import com.personal.expensecalculator.service.ai.AiActionExecutionService;
+import com.personal.expensecalculator.service.ai.AiEventGuardService;
 import com.personal.expensecalculator.util.AiMapper;
-import com.personal.generated.model.AiActionStatus;
-import com.personal.generated.model.AiInstructionRequestDTO;
-import com.personal.generated.model.AiInstructionResponseDTO;
-import com.personal.generated.model.EventReadinessDTO;
-import com.personal.generated.model.SettlementViewDTO;
-import com.personal.generated.model.SplitPreviewDTO;
+import com.personal.generated.model.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Locale;
+
+import static org.apache.commons.lang3.StringEscapeUtils.escapeJson;
 
 @Service
 @RequiredArgsConstructor
@@ -29,8 +28,13 @@ public class AiInstructionService {
     private final AiEventContextBuilder aiEventContextBuilder;
     private final AiActionExecutionService aiActionExecutionService;
     private final SplitService splitService;
+    private final EventService eventService;
+    private final AiEventGuardService aiEventGuardService;
 
     public AiInstructionResponseDTO processAiInstruction(AiInstructionRequestDTO request) {
+        Event event = eventService.getEventEntityById(request.getEventId());
+        aiEventGuardService.validateEventCanUseAssistant(event);
+
         AiConversation conversation = aiConversationService.getOrCreateActiveConversation(request.getEventId());
 
         AiMessage userMessage = aiConversationService.addUserMessage(conversation, request.getMessage());
@@ -77,16 +81,66 @@ public class AiInstructionService {
         return response;
     }
 
-    /**
-     * Temporar nu planificăm acțiuni de modificare.
-     *
-     * Următorii executori reali vor fi pentru:
-     * - ADD_EXPENSE_ITEM
-     * - CREATE_OR_UPDATE_SPLIT_RULE
-     * - SET_EXPENSE_PAYMENTS
-     */
     private List<AiPlannedAction> planMockActions(String message) {
+        String normalizedMessage = normalize(message);
+
+        String displayName = extractAddParticipantName(message, normalizedMessage);
+
+        if (displayName != null) {
+            return List.of(new AiPlannedAction(
+                    AiActionType.ADD_PARTICIPANT,
+                    "{\"displayName\":\"" + escapeJson(displayName) + "\"}"
+            ));
+        }
+
         return List.of();
+    }
+
+    private String extractAddParticipantName(String originalMessage, String normalizedMessage) {
+        if (originalMessage == null || originalMessage.isBlank()) {
+            return null;
+        }
+
+        String[] prefixes = {
+                "adauga participant ",
+                "adaugă participant ",
+                "adauga-l pe ",
+                "adaugă-l pe ",
+                "adauga pe ",
+                "adaugă pe ",
+                "adauga ",
+                "adaugă "
+        };
+
+        for (String prefix : prefixes) {
+            if (normalizedMessage.startsWith(prefix)) {
+                String displayName = originalMessage.substring(prefix.length()).trim();
+
+                if (displayName.isBlank()) {
+                    return null;
+                }
+
+                return cleanupParticipantName(displayName);
+            }
+        }
+
+        return null;
+    }
+
+    private String cleanupParticipantName(String displayName) {
+        String cleaned = displayName.trim();
+
+        cleaned = cleaned.replace(".", "");
+        cleaned = cleaned.replace("!", "");
+        cleaned = cleaned.replace("?", "");
+
+        return cleaned.trim();
+    }
+
+    private String escapeJson(String value) {
+        return value
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"");
     }
 
     private CalculationResult resolveDeterministicCalculation(
@@ -183,6 +237,10 @@ public class AiInstructionService {
                     + action.getActionType()
                     + ": "
                     + action.getErrorMessage();
+        }
+
+        if (action.getAssistantMessage() != null && !action.getAssistantMessage().isBlank()) {
+            return action.getAssistantMessage();
         }
 
         return "Am executat: " + action.getActionType() + ".";

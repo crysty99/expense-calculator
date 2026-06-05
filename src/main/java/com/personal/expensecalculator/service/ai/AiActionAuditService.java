@@ -28,6 +28,7 @@ public class AiActionAuditService {
         action.setStatus(result.status());
         action.setPayloadJson(plannedAction.payloadJson());
         action.setResolvedPayloadJson(result.resolvedPayloadJson());
+        action.setAssistantMessage(result.assistantMessage());
         action.setResultEntityType(result.resultEntityType());
         action.setResultEntityId(result.resultEntityId());
         action.setErrorMessage(result.errorMessage());

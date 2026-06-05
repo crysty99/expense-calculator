@@ -49,6 +49,9 @@ public class AiAction {
     @JoinColumn(name = "source_message_id")
     private AiMessage sourceMessage;
 
+    @Column(columnDefinition = "text")
+    private String assistantMessage;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 100)
     private AiActionType actionType;

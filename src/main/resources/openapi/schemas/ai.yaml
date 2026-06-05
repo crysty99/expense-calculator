@@ -62,7 +62,7 @@ AiActionViewDTO:
       $ref: '#/AiActionType'
     status:
       $ref: '#/AiActionStatus'
-    summary: { type: string }
+    assistantMessage: { type: string, nullable: true }
     resultEntityType: { type: string, nullable: true }
     resultEntityId: { type: integer, format: int64, nullable: true }
     errorMessage: { type: string, nullable: true }
