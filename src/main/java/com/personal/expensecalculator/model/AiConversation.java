@@ -1,5 +1,6 @@
 package com.personal.expensecalculator.model;
 
+import com.personal.generated.model.AiConversationStatus;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

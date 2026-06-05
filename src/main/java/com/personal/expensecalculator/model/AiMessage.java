@@ -1,5 +1,6 @@
 package com.personal.expensecalculator.model;
 
+import com.personal.generated.model.AiMessageRole;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

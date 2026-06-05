@@ -10,8 +10,6 @@ tags:
     description: Operations for event participants
   - name: ExpenseManagement
     description: Operations for expenses
-  - name: AiManagement
-    description: Natural language split instructions
   - name: SplitManagement
     description: Split preview and settlement operations
   - name: SplitRuleManagement
@@ -24,6 +22,8 @@ tags:
     description: Operations for already recorded settlement adjustments
   - name: SettlementSnapshotManagement
     description: Operations for finalized settlement snapshots
+  - name: AiManagement
+    description: Operations for event assistant chat
 
 paths:
   /createEvent:
@@ -60,10 +60,10 @@ paths:
   /listExpensePaymentsByExpense:
     $ref: './paths/expense-payment-management.yaml#/listExpensePaymentsByExpense'
 
-  /sendAiInstruction:
-    $ref: './paths/ai-management.yaml#/sendAiInstruction'
-  /confirmAiSplitPlan:
-    $ref: './paths/ai-management.yaml#/confirmAiSplitPlan'
+  /processAiInstruction:
+    $ref: './paths/ai-management.yaml#/processAiInstruction'
+  /getAiConversation:
+    $ref: './paths/ai-management.yaml#/getAiConversation'
 
   /previewSplit:
     $ref: './paths/split-management.yaml#/previewSplit'
@@ -154,12 +154,30 @@ components:
     ExpensePaymentViewDTO:
       $ref: './schemas/expense-payment.yaml#/ExpensePaymentViewDTO'
 
+    AiMessageRole:
+      $ref: './schemas/ai.yaml#/AiMessageRole'
+    AiActionType:
+      $ref: './schemas/ai.yaml#/AiActionType'
+    AiActionStatus:
+      $ref: './schemas/ai.yaml#/AiActionStatus'
+    AiClarificationStatus:
+      $ref: './schemas/ai.yaml#/AiClarificationStatus'
     AiInstructionRequestDTO:
       $ref: './schemas/ai.yaml#/AiInstructionRequestDTO'
     AiInstructionResponseDTO:
       $ref: './schemas/ai.yaml#/AiInstructionResponseDTO'
-    AiSplitPlanViewDTO:
-      $ref: './schemas/ai.yaml#/AiSplitPlanViewDTO'
+    AiActionViewDTO:
+      $ref: './schemas/ai.yaml#/AiActionViewDTO'
+    AiClarificationOptionDTO:
+      $ref: './schemas/ai.yaml#/AiClarificationOptionDTO'
+    AiClarificationViewDTO:
+      $ref: './schemas/ai.yaml#/AiClarificationViewDTO'
+    AiMessageViewDTO:
+      $ref: './schemas/ai.yaml#/AiMessageViewDTO'
+    AiConversationViewDTO:
+      $ref: './schemas/ai.yaml#/AiConversationViewDTO'
+    AiConversationStatus:
+      $ref: './schemas/ai.yaml#/AiConversationStatus'
 
     SplitRuleType:
       $ref: './schemas/split.yaml#/SplitRuleType'

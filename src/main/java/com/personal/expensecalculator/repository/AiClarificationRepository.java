@@ -1,7 +1,7 @@
 package com.personal.expensecalculator.repository;
 
 import com.personal.expensecalculator.model.AiClarification;
-import com.personal.expensecalculator.model.AiClarificationStatus;
+import com.personal.generated.model.AiClarificationStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;

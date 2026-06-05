@@ -1,7 +1,7 @@
 package com.personal.expensecalculator.repository;
 
 import com.personal.expensecalculator.model.AiAction;
-import com.personal.expensecalculator.model.AiActionStatus;
+import com.personal.generated.model.AiActionStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
