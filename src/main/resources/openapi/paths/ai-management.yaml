@@ -1,7 +1,7 @@
-sendAiInstruction:
+processAiInstruction:
   post:
     tags: [AiManagement]
-    operationId: sendAiInstruction
+    operationId: processAiInstruction
     requestBody:
       required: true
       content:
@@ -10,7 +10,7 @@ sendAiInstruction:
             $ref: '../schemas/ai.yaml#/AiInstructionRequestDTO'
     responses:
       "200":
-        description: AI instruction parsed
+        description: AI instruction processed
         content:
           application/json:
             schema:
@@ -22,25 +22,23 @@ sendAiInstruction:
       "500":
         $ref: '../responses/common.yaml#/InternalServerError'
 
-confirmAiSplitPlan:
-  post:
+getAiConversation:
+  get:
     tags: [AiManagement]
-    operationId: confirmAiSplitPlan
+    operationId: getAiConversation
     parameters:
-      - name: draftPlanId
+      - name: eventId
         in: query
         required: true
         schema: { type: integer, format: int64 }
     responses:
       "200":
-        description: AI split plan confirmed
+        description: AI conversation found
         content:
           application/json:
             schema:
-              $ref: '../schemas/ai.yaml#/AiSplitPlanViewDTO'
+              $ref: '../schemas/ai.yaml#/AiConversationViewDTO'
       "404":
         $ref: '../responses/common.yaml#/NotFound'
-      "409":
-        $ref: '../responses/common.yaml#/Conflict'
       "500":
         $ref: '../responses/common.yaml#/InternalServerError'

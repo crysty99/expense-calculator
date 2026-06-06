@@ -1,0 +1,66 @@
+recordSettlementAdjustment:
+  post:
+    tags: [SettlementAdjustmentManagement]
+    operationId: recordSettlementAdjustment
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../schemas/settlement-adjustment.yaml#/SettlementAdjustmentCreateDTO'
+    responses:
+      "201":
+        description: Settlement adjustment recorded
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/settlement-adjustment.yaml#/SettlementAdjustmentViewDTO'
+      "400":
+        $ref: '../responses/common.yaml#/BadRequest'
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'
+
+listSettlementAdjustmentsByEvent:
+  get:
+    tags: [SettlementAdjustmentManagement]
+    operationId: listSettlementAdjustmentsByEvent
+    parameters:
+      - name: eventId
+        in: query
+        required: true
+        schema: { type: integer, format: int64 }
+    responses:
+      "200":
+        description: Settlement adjustments found
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '../schemas/settlement-adjustment.yaml#/SettlementAdjustmentViewDTO'
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'
+
+deleteSettlementAdjustment:
+  delete:
+    tags: [SettlementAdjustmentManagement]
+    operationId: deleteSettlementAdjustment
+    parameters:
+      - name: id
+        in: query
+        required: true
+        schema: { type: integer, format: int64 }
+    responses:
+      "200":
+        description: Settlement adjustment deleted
+        content:
+          application/json:
+            schema: { type: boolean }
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'

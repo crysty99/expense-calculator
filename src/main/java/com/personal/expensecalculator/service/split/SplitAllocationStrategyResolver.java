@@ -10,6 +10,8 @@ import java.math.BigDecimal;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Component
 public class SplitAllocationStrategyResolver {
@@ -20,7 +22,13 @@ public class SplitAllocationStrategyResolver {
         this.strategiesByMethod = new EnumMap<>(SplitMethod.class);
 
         for (SplitAllocationStrategy strategy : strategies) {
-            strategiesByMethod.put(strategy.getSupportedMethod(), strategy);
+            SplitMethod method = strategy.getSupportedMethod();
+
+            if (strategiesByMethod.containsKey(method)) {
+                throw new BusinessException("Duplicate split allocation strategy for method: " + method);
+            }
+
+            strategiesByMethod.put(method, strategy);
         }
     }
 
@@ -30,7 +38,6 @@ public class SplitAllocationStrategyResolver {
             SplitRule rule
     ) {
         SplitMethod splitMethod = rule == null ? SplitMethod.EQUAL : rule.getSplitMethod();
-
         SplitAllocationStrategy strategy = strategiesByMethod.get(splitMethod);
 
         if (strategy == null) {

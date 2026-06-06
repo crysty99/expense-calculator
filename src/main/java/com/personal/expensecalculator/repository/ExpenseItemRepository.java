@@ -8,4 +8,7 @@ import java.util.List;
 public interface ExpenseItemRepository extends JpaRepository<ExpenseItem, Long> {
 
     List<ExpenseItem> findAllByExpenseId(Long expenseId);
+
+    List<ExpenseItem> findAllByExpenseEventIdAndNameIgnoreCase(Long eventId, String name);
+
 }

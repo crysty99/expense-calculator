@@ -1,0 +1,29 @@
+SettlementSnapshotBalanceDTO:
+  type: object
+  properties:
+    participantId: { type: integer, format: int64 }
+    participantName: { type: string }
+    paidAmount: { type: number }
+    owedAmount: { type: number }
+    netBalance: { type: number }
+
+SettlementSnapshotTransactionDTO:
+  type: object
+  properties:
+    fromParticipantId: { type: integer, format: int64 }
+    fromParticipantName: { type: string }
+    toParticipantId: { type: integer, format: int64 }
+    toParticipantName: { type: string }
+    amount: { type: number }
+
+SettlementSnapshotViewDTO:
+  type: object
+  properties:
+    id: { type: integer, format: int64 }
+    eventId: { type: integer, format: int64 }
+    createdAt: { type: string, format: date-time }
+    totalPaidAmount: { type: number }
+    totalOwedAmount: { type: number }
+    totalSettlementAmount: { type: number }
+    balances: { type: array, items: { $ref: '#/SettlementSnapshotBalanceDTO' } }
+    transactions: { type: array, items: { $ref: '#/SettlementSnapshotTransactionDTO' } }

@@ -1,0 +1,45 @@
+finalizeSettlement:
+  post:
+    tags: [SettlementSnapshotManagement]
+    operationId: finalizeSettlement
+    parameters:
+      - name: eventId
+        in: query
+        required: true
+        schema: { type: integer, format: int64 }
+    responses:
+      "201":
+        description: Settlement snapshot created
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/settlement-snapshot.yaml#/SettlementSnapshotViewDTO'
+      "400":
+        $ref: '../responses/common.yaml#/BadRequest'
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'
+
+listSettlementSnapshotsByEvent:
+  get:
+    tags: [SettlementSnapshotManagement]
+    operationId: listSettlementSnapshotsByEvent
+    parameters:
+      - name: eventId
+        in: query
+        required: true
+        schema: { type: integer, format: int64 }
+    responses:
+      "200":
+        description: Settlement snapshots found
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '../schemas/settlement-snapshot.yaml#/SettlementSnapshotViewDTO'
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'

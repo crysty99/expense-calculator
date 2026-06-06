@@ -1,30 +1,134 @@
+AiMessageRole:
+  type: string
+  enum:
+    - USER
+    - ASSISTANT
+    - SYSTEM
+
+AiConversationStatus:
+  type: string
+  enum:
+    - ACTIVE
+    - CLOSED
+
+AiActionType:
+  type: string
+  enum:
+    - ADD_PARTICIPANT
+    - UPDATE_PARTICIPANT
+    - DEACTIVATE_PARTICIPANT
+    - CREATE_EXPENSE
+    - UPDATE_EXPENSE
+    - DELETE_EXPENSE
+    - ADD_EXPENSE_ITEM
+    - UPDATE_EXPENSE_ITEM
+    - DELETE_EXPENSE_ITEM
+    - SET_EXPENSE_PAYMENTS
+    - CREATE_OR_UPDATE_SPLIT_RULE
+    - DELETE_SPLIT_RULE
+    - RECORD_SETTLEMENT_ADJUSTMENT
+    - DELETE_SETTLEMENT_ADJUSTMENT
+
+AiActionStatus:
+  type: string
+  enum:
+    - EXECUTED
+    - NEEDS_CLARIFICATION
+    - REQUIRES_CONFIRMATION
+    - FAILED
+    - SKIPPED
+
+AiClarificationStatus:
+  type: string
+  enum:
+    - PENDING
+    - ANSWERED
+    - CANCELLED
+
 AiInstructionRequestDTO:
   type: object
-  required: [eventId, message]
+  required:
+    - eventId
+    - message
   properties:
     eventId: { type: integer, format: int64 }
     message: { type: string, minLength: 1, maxLength: 4000 }
 
+AiActionViewDTO:
+  type: object
+  properties:
+    id: { type: integer, format: int64 }
+    type:
+      $ref: '#/AiActionType'
+    status:
+      $ref: '#/AiActionStatus'
+    assistantMessage: { type: string, nullable: true }
+    resultEntityType: { type: string, nullable: true }
+    resultEntityId: { type: integer, format: int64, nullable: true }
+    errorMessage: { type: string, nullable: true }
+
+AiClarificationOptionDTO:
+  type: object
+  properties:
+    label: { type: string }
+    entityType: { type: string, nullable: true }
+    entityId: { type: integer, format: int64, nullable: true }
+    value: { type: string, nullable: true }
+
+AiClarificationViewDTO:
+  type: object
+  properties:
+    id: { type: integer, format: int64 }
+    status:
+      $ref: '#/AiClarificationStatus'
+    question: { type: string }
+    options:
+      type: array
+      items:
+        $ref: '#/AiClarificationOptionDTO'
+
 AiInstructionResponseDTO:
   type: object
   properties:
+    conversationId: { type: integer, format: int64 }
     assistantMessage: { type: string }
-    requiresConfirmation: { type: boolean }
     clarificationNeeded: { type: boolean }
-    clarificationQuestion: { type: string, nullable: true }
-    draftPlanId: { type: integer, format: int64, nullable: true }
-    proposedRules:
+    requiresConfirmation: { type: boolean }
+    executedActions:
       type: array
       items:
-        $ref: './split.yaml#/SplitRuleDTO'
+        $ref: '#/AiActionViewDTO'
+    pendingClarification:
+      $ref: '#/AiClarificationViewDTO'
+    readiness:
+      $ref: './event-readiness.yaml#/EventReadinessDTO'
+    preview:
+      $ref: './split.yaml#/SplitPreviewDTO'
+    settlement:
+      $ref: './settlement.yaml#/SettlementViewDTO'
 
-AiSplitPlanViewDTO:
+AiMessageViewDTO:
+  type: object
+  properties:
+    id: { type: integer, format: int64 }
+    role:
+      $ref: '#/AiMessageRole'
+    content: { type: string }
+    createdAt: { type: string, format: date-time }
+
+AiConversationViewDTO:
   type: object
   properties:
     id: { type: integer, format: int64 }
     eventId: { type: integer, format: int64 }
-    confirmed: { type: boolean }
-    rules:
+    status: { type: string }
+    messages:
       type: array
       items:
-        $ref: './split.yaml#/SplitRuleDTO'
+        $ref: '#/AiMessageViewDTO'
+    recentActions:
+      type: array
+      items:
+        $ref: '#/AiActionViewDTO'
+    pendingClarification:
+      $ref: '#/AiClarificationViewDTO'

@@ -3,12 +3,15 @@ package com.personal.expensecalculator.service;
 import com.personal.expensecalculator.exceptions.BusinessException;
 import com.personal.expensecalculator.model.Participant;
 import com.personal.expensecalculator.model.SplitRule;
+import com.personal.expensecalculator.model.SplitRuleParticipant;
+import com.personal.generated.model.SplitRuleParticipantDTO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-import java.util.HashSet;
-import java.util.LinkedHashSet;
+import java.math.BigDecimal;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Component
@@ -17,15 +20,27 @@ public class SplitRuleParticipantResolver {
 
     private final ParticipantService participantService;
 
-    public void applyParticipants(List<Long> participantIds, Long eventId, SplitRule splitRule) {
-        Set<Long> requestedParticipantIds = new LinkedHashSet<>(participantIds);
+    public void applyParticipants(List<SplitRuleParticipantDTO> participants, Long eventId, SplitRule splitRule) {
+        Map<Long, BigDecimal> requestedValuesByParticipantId = toRequestedValuesByParticipantId(participants);
 
-        if (requestedParticipantIds.isEmpty()) {
-            throw new BusinessException("At least one participant is required.");
+        removeParticipantsNotRequested(splitRule, requestedValuesByParticipantId.keySet());
+        addOrUpdateParticipants(splitRule, eventId, requestedValuesByParticipantId);
+    }
+
+    private Map<Long, BigDecimal> toRequestedValuesByParticipantId(List<SplitRuleParticipantDTO> participants) {
+        Map<Long, BigDecimal> valuesByParticipantId = new LinkedHashMap<>();
+
+        for (SplitRuleParticipantDTO participant : participants) {
+            Long participantId = participant.getParticipantId();
+
+            if (valuesByParticipantId.containsKey(participantId)) {
+                throw new BusinessException("Duplicate split rule participant id: " + participantId);
+            }
+
+            valuesByParticipantId.put(participantId, participant.getValue());
         }
 
-        removeParticipantsNotRequested(splitRule, requestedParticipantIds);
-        addMissingParticipants(splitRule, eventId, requestedParticipantIds);
+        return valuesByParticipantId;
     }
 
     private void removeParticipantsNotRequested(SplitRule splitRule, Set<Long> requestedParticipantIds) {
@@ -34,36 +49,45 @@ public class SplitRuleParticipantResolver {
         );
     }
 
-    private void addMissingParticipants(
-            SplitRule splitRule,
-            Long eventId,
-            Set<Long> requestedParticipantIds
-    ) {
-        Set<Long> existingParticipantIds = getExistingParticipantIds(splitRule);
+    private void addOrUpdateParticipants(SplitRule splitRule, Long eventId, Map<Long, BigDecimal> requestedValuesByParticipantId) {
+        Map<Long, SplitRuleParticipant> existingParticipantsById = getExistingParticipantsById(splitRule);
 
-        for (Long participantId : requestedParticipantIds) {
-            if (existingParticipantIds.contains(participantId)) {
+        for (Map.Entry<Long, BigDecimal> entry : requestedValuesByParticipantId.entrySet()) {
+            Long participantId = entry.getKey();
+            BigDecimal value = entry.getValue();
+
+            SplitRuleParticipant existingParticipant = existingParticipantsById.get(participantId);
+
+            if (existingParticipant != null) {
+                existingParticipant.setShareValue(value);
                 continue;
             }
 
-            Participant participant = participantService.getParticipantEntityById(participantId);
-
-            validateParticipantBelongsToEvent(participant, eventId);
-            validateParticipantIsActive(participant);
-
-            splitRule.addParticipant(participant);
-            existingParticipantIds.add(participantId);
+            Participant participant = getValidParticipant(participantId, eventId);
+            splitRule.addParticipant(participant, value);
         }
     }
 
-    private Set<Long> getExistingParticipantIds(SplitRule splitRule) {
-        Set<Long> existingParticipantIds = new HashSet<>();
+    private Map<Long, SplitRuleParticipant> getExistingParticipantsById(SplitRule splitRule) {
+        Map<Long, SplitRuleParticipant> existingParticipantsById = new LinkedHashMap<>();
 
         splitRule.getParticipants().forEach(splitRuleParticipant ->
-                existingParticipantIds.add(splitRuleParticipant.getParticipant().getId())
+                existingParticipantsById.put(
+                        splitRuleParticipant.getParticipant().getId(),
+                        splitRuleParticipant
+                )
         );
 
-        return existingParticipantIds;
+        return existingParticipantsById;
+    }
+
+    private Participant getValidParticipant(Long participantId, Long eventId) {
+        Participant participant = participantService.getParticipantEntityById(participantId);
+
+        validateParticipantBelongsToEvent(participant, eventId);
+        validateParticipantIsActive(participant);
+
+        return participant;
     }
 
     private void validateParticipantBelongsToEvent(Participant participant, Long eventId) {

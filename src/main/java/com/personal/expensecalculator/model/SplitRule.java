@@ -1,5 +1,6 @@
 package com.personal.expensecalculator.model;
 
+import com.personal.generated.model.ExpenseCategory;
 import com.personal.generated.model.SplitMethod;
 import com.personal.generated.model.SplitRuleType;
 import com.personal.generated.model.SplitTargetType;
@@ -19,6 +20,7 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -36,9 +38,6 @@ public class SplitRule {
     @JoinColumn(name = "event_id", nullable = false)
     private Event event;
 
-    /**
-     * targetExpense este folosit când ruleType = EXPENSE_SPLIT.
-     */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "target_expense_id")
     private Expense targetExpense;
@@ -46,6 +45,10 @@ public class SplitRule {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "target_expense_item_id")
     private ExpenseItem targetExpenseItem;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "target_category", length = 50)
+    private ExpenseCategory targetCategory;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "rule_type", nullable = false, length = 50)
@@ -69,9 +72,14 @@ public class SplitRule {
     private List<SplitRuleParticipant> participants = new ArrayList<>();
 
     public void addParticipant(Participant participant) {
+        addParticipant(participant, null);
+    }
+
+    public void addParticipant(Participant participant, BigDecimal shareValue) {
         SplitRuleParticipant splitRuleParticipant = new SplitRuleParticipant();
         splitRuleParticipant.setSplitRule(this);
         splitRuleParticipant.setParticipant(participant);
+        splitRuleParticipant.setShareValue(shareValue);
 
         participants.add(splitRuleParticipant);
     }

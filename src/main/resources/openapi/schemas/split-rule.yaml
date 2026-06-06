@@ -1,3 +1,12 @@
+SplitRuleParticipantDTO:
+  type: object
+  required:
+    - participantId
+  properties:
+    participantId: { type: integer, format: int64 }
+    participantName: { type: string, readOnly: true }
+    value: { type: number, minimum: 0.01, nullable: true }
+
 SplitRuleCreateDTO:
   type: object
   required:
@@ -5,21 +14,22 @@ SplitRuleCreateDTO:
     - ruleType
     - targetType
     - splitMethod
-    - participantIds
+    - participants
   properties:
     eventId: { type: integer, format: int64 }
     targetExpenseId: { type: integer, format: int64, description: Required when ruleType is EXPENSE_SPLIT. }
     targetExpenseItemId: { type: integer, format: int64, description: Required when ruleType is ITEM_SPLIT. }
+    targetCategory: { $ref: './expense.yaml#/ExpenseCategory' }
     ruleType: { $ref: './split.yaml#/SplitRuleType' }
     targetType: { $ref: './split.yaml#/SplitTargetType' }
     splitMethod: { $ref: './split.yaml#/SplitMethod' }
-    participantIds: { type: array, minItems: 1, items: { type: integer, format: int64 } }
+    participants: { type: array, minItems: 1, items: { $ref: '#/SplitRuleParticipantDTO' } }
     note: { type: string, maxLength: 1000 }
 
 SplitRuleUpdateDTO:
   type: object
   properties:
-    participantIds: { type: array, minItems: 1, items: { type: integer, format: int64 } }
+    participants: { type: array, minItems: 1, items: { $ref: '#/SplitRuleParticipantDTO' } }
     note: { type: string, maxLength: 1000 }
 
 SplitRuleViewDTO:
@@ -31,10 +41,10 @@ SplitRuleViewDTO:
     targetExpenseTitle: { type: string }
     targetExpenseItemId: { type: integer, format: int64 }
     targetExpenseItemName: { type: string }
+    targetCategory: { $ref: './expense.yaml#/ExpenseCategory' }
     ruleType: { $ref: './split.yaml#/SplitRuleType' }
     targetType: { $ref: './split.yaml#/SplitTargetType' }
     splitMethod: { $ref: './split.yaml#/SplitMethod' }
     active: { type: boolean }
-    participantIds: { type: array, items: { type: integer, format: int64 } }
-    participantNames: { type: array, items: { type: string } }
+    participants: { type: array, items: { $ref: '#/SplitRuleParticipantDTO' } }
     note: { type: string }

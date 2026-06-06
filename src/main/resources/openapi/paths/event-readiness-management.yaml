@@ -1,0 +1,20 @@
+validateEventReadiness:
+  get:
+    tags: [EventReadinessManagement]
+    operationId: validateEventReadiness
+    parameters:
+      - name: eventId
+        in: query
+        required: true
+        schema: { type: integer, format: int64 }
+    responses:
+      "200":
+        description: Event readiness validation result
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/event-readiness.yaml#/EventReadinessDTO'
+      "404":
+        $ref: '../responses/common.yaml#/NotFound'
+      "500":
+        $ref: '../responses/common.yaml#/InternalServerError'

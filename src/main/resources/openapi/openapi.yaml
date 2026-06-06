@@ -10,14 +10,20 @@ tags:
     description: Operations for event participants
   - name: ExpenseManagement
     description: Operations for expenses
-  - name: AiManagement
-    description: Natural language split instructions
   - name: SplitManagement
     description: Split preview and settlement operations
   - name: SplitRuleManagement
     description: Operations for split rules
   - name: ExpensePaymentManagement
     description: Operations for expense payments
+  - name: EventReadinessManagement
+    description: Operations for validating whether an event can be settled
+  - name: SettlementAdjustmentManagement
+    description: Operations for already recorded settlement adjustments
+  - name: SettlementSnapshotManagement
+    description: Operations for finalized settlement snapshots
+  - name: AiManagement
+    description: Operations for event assistant chat
 
 paths:
   /createEvent:
@@ -54,10 +60,10 @@ paths:
   /listExpensePaymentsByExpense:
     $ref: './paths/expense-payment-management.yaml#/listExpensePaymentsByExpense'
 
-  /sendAiInstruction:
-    $ref: './paths/ai-management.yaml#/sendAiInstruction'
-  /confirmAiSplitPlan:
-    $ref: './paths/ai-management.yaml#/confirmAiSplitPlan'
+  /processAiInstruction:
+    $ref: './paths/ai-management.yaml#/processAiInstruction'
+  /getAiConversation:
+    $ref: './paths/ai-management.yaml#/getAiConversation'
 
   /previewSplit:
     $ref: './paths/split-management.yaml#/previewSplit'
@@ -72,6 +78,22 @@ paths:
     $ref: './paths/split-rule-management.yaml#/deleteSplitRule'
   /updateSplitRule:
     $ref: './paths/split-rule-management.yaml#/updateSplitRule'
+
+  /validateEventReadiness:
+    $ref: './paths/event-readiness-management.yaml#/validateEventReadiness'
+
+  /recordSettlementAdjustment:
+    $ref: './paths/settlement-adjustment-management.yaml#/recordSettlementAdjustment'
+  /listSettlementAdjustmentsByEvent:
+    $ref: './paths/settlement-adjustment-management.yaml#/listSettlementAdjustmentsByEvent'
+  /deleteSettlementAdjustment:
+    $ref: './paths/settlement-adjustment-management.yaml#/deleteSettlementAdjustment'
+
+  /finalizeSettlement:
+    $ref: './paths/settlement-snapshot-management.yaml#/finalizeSettlement'
+  /listSettlementSnapshotsByEvent:
+    $ref: './paths/settlement-snapshot-management.yaml#/listSettlementSnapshotsByEvent'
+
 
 components:
   responses:
@@ -132,12 +154,30 @@ components:
     ExpensePaymentViewDTO:
       $ref: './schemas/expense-payment.yaml#/ExpensePaymentViewDTO'
 
+    AiMessageRole:
+      $ref: './schemas/ai.yaml#/AiMessageRole'
+    AiActionType:
+      $ref: './schemas/ai.yaml#/AiActionType'
+    AiActionStatus:
+      $ref: './schemas/ai.yaml#/AiActionStatus'
+    AiClarificationStatus:
+      $ref: './schemas/ai.yaml#/AiClarificationStatus'
     AiInstructionRequestDTO:
       $ref: './schemas/ai.yaml#/AiInstructionRequestDTO'
     AiInstructionResponseDTO:
       $ref: './schemas/ai.yaml#/AiInstructionResponseDTO'
-    AiSplitPlanViewDTO:
-      $ref: './schemas/ai.yaml#/AiSplitPlanViewDTO'
+    AiActionViewDTO:
+      $ref: './schemas/ai.yaml#/AiActionViewDTO'
+    AiClarificationOptionDTO:
+      $ref: './schemas/ai.yaml#/AiClarificationOptionDTO'
+    AiClarificationViewDTO:
+      $ref: './schemas/ai.yaml#/AiClarificationViewDTO'
+    AiMessageViewDTO:
+      $ref: './schemas/ai.yaml#/AiMessageViewDTO'
+    AiConversationViewDTO:
+      $ref: './schemas/ai.yaml#/AiConversationViewDTO'
+    AiConversationStatus:
+      $ref: './schemas/ai.yaml#/AiConversationStatus'
 
     SplitRuleType:
       $ref: './schemas/split.yaml#/SplitRuleType'
@@ -145,8 +185,6 @@ components:
       $ref: './schemas/split.yaml#/SplitTargetType'
     SplitMethod:
       $ref: './schemas/split.yaml#/SplitMethod'
-    SplitRuleDTO:
-      $ref: './schemas/split.yaml#/SplitRuleDTO'
     SplitPreviewDTO:
       $ref: './schemas/split.yaml#/SplitPreviewDTO'
     PersonBalanceDTO:
@@ -157,8 +195,32 @@ components:
       $ref: './schemas/split-rule.yaml#/SplitRuleViewDTO'
     SplitRuleUpdateDTO:
       $ref: './schemas/split-rule.yaml#/SplitRuleUpdateDTO'
+    SplitRuleParticipantDTO:
+      $ref: './schemas/split-rule.yaml#/SplitRuleParticipantDTO'
 
     SettlementTransactionDTO:
       $ref: './schemas/settlement.yaml#/SettlementTransactionDTO'
     SettlementViewDTO:
       $ref: './schemas/settlement.yaml#/SettlementViewDTO'
+
+    ReadinessIssueSeverity:
+      $ref: './schemas/event-readiness.yaml#/ReadinessIssueSeverity'
+    ReadinessEntityType:
+      $ref: './schemas/event-readiness.yaml#/ReadinessEntityType'
+    EventReadinessIssueDTO:
+      $ref: './schemas/event-readiness.yaml#/EventReadinessIssueDTO'
+    EventReadinessDTO:
+      $ref: './schemas/event-readiness.yaml#/EventReadinessDTO'
+
+    SettlementAdjustmentCreateDTO:
+      $ref: './schemas/settlement-adjustment.yaml#/SettlementAdjustmentCreateDTO'
+    SettlementAdjustmentViewDTO:
+      $ref: './schemas/settlement-adjustment.yaml#/SettlementAdjustmentViewDTO'
+
+    SettlementSnapshotBalanceDTO:
+      $ref: './schemas/settlement-snapshot.yaml#/SettlementSnapshotBalanceDTO'
+
+    SettlementSnapshotTransactionDTO:
+      $ref: './schemas/settlement-snapshot.yaml#/SettlementSnapshotTransactionDTO'
+    SettlementSnapshotViewDTO:
+      $ref: './schemas/settlement-snapshot.yaml#/SettlementSnapshotViewDTO'
