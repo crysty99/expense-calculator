@@ -2,13 +2,14 @@ package com.personal.expensecalculator.service;
 
 import com.personal.expensecalculator.dto.ai.AiEventContext;
 import com.personal.expensecalculator.dto.ai.AiPlannedAction;
+import com.personal.expensecalculator.dto.ai.AiPlannerResult;
 import com.personal.expensecalculator.model.AiAction;
 import com.personal.expensecalculator.model.AiConversation;
 import com.personal.expensecalculator.model.AiMessage;
 import com.personal.expensecalculator.model.Event;
-import com.personal.expensecalculator.service.ai.AiActionExecutionService;
-import com.personal.expensecalculator.service.ai.AiEventGuardService;
-import com.personal.expensecalculator.service.ai.AiPlannerService;
+import com.personal.expensecalculator.service.ai.action.AiActionExecutionService;
+import com.personal.expensecalculator.service.ai.guard.AiEventGuardService;
+import com.personal.expensecalculator.service.ai.planner.AiPlannerService;
 import com.personal.expensecalculator.util.AiMapper;
 import com.personal.generated.model.AiActionStatus;
 import com.personal.generated.model.AiInstructionRequestDTO;
@@ -45,10 +46,12 @@ public class AiInstructionService {
 
         AiEventContext context = aiEventContextBuilder.buildContext(request.getEventId());
 
-        List<AiPlannedAction> plannedActions = aiPlannerService.planActions(
+        AiPlannerResult plannerResult = aiPlannerService.plan(
                 request.getMessage(),
                 context
         );
+
+        List<AiPlannedAction> plannedActions = plannerResult.actions();
 
         List<AiAction> executedActions = aiActionExecutionService.executeActions(
                 conversation,
@@ -67,11 +70,11 @@ public class AiInstructionService {
         );
 
         String assistantMessage = buildAssistantMessage(
-                request.getMessage(),
+                plannerResult,
                 executedActions,
-                plannedActions,
                 calculationResult,
-                readiness
+                readiness,
+                request.getMessage()
         );
 
         aiConversationService.addAssistantMessage(conversation, assistantMessage);
@@ -118,11 +121,11 @@ public class AiInstructionService {
     }
 
     private String buildAssistantMessage(
-            String userMessage,
+            AiPlannerResult plannerResult,
             List<AiAction> executedActions,
-            List<AiPlannedAction> plannedActions,
             CalculationResult calculationResult,
-            EventReadinessDTO readiness
+            EventReadinessDTO readiness,
+            String userMessage
     ) {
         if (calculationResult.settlement() != null) {
             return buildSettlementMessage(calculationResult.settlement());
@@ -144,11 +147,11 @@ public class AiInstructionService {
                     .orElse("Am executat acțiunea cerută.");
         }
 
-        if (!plannedActions.isEmpty()) {
-            return "Am interpretat mesajul, dar nu am executat nicio acțiune.";
+        if (plannerResult.assistantMessage() != null && !plannerResult.assistantMessage().isBlank()) {
+            return plannerResult.assistantMessage();
         }
 
-        return "Momentan interpretarea AI pentru modificări nu este activă. Pot folosi calculele deterministe pentru preview sau settlement dacă eventul este pregătit.";
+        return "Nu am interpretat nicio acțiune pentru mesajul primit.";
     }
 
     private String buildPreviewMessage(SplitPreviewDTO preview) {

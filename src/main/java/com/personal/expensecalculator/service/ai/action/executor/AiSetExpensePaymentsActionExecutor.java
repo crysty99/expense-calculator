@@ -1,4 +1,4 @@
-package com.personal.expensecalculator.service.ai;
+package com.personal.expensecalculator.service.ai.action.executor;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -15,6 +15,7 @@ import com.personal.expensecalculator.repository.ExpenseRepository;
 import com.personal.expensecalculator.repository.ParticipantRepository;
 import com.personal.expensecalculator.service.ExpensePaymentService;
 import com.personal.expensecalculator.service.ExpenseService;
+import com.personal.expensecalculator.service.ai.action.AiActionExecutor;
 import com.personal.generated.model.AiActionType;
 import com.personal.generated.model.ExpensePaymentEntryDTO;
 import com.personal.generated.model.ExpensePaymentViewDTO;
