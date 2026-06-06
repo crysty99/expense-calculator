@@ -1,4 +1,4 @@
-package com.personal.expensecalculator.service.ai;
+package com.personal.expensecalculator.service.ai.action;
 
 import com.personal.expensecalculator.dto.ai.AiActionExecutionResult;
 import com.personal.expensecalculator.dto.ai.AiPlannedAction;

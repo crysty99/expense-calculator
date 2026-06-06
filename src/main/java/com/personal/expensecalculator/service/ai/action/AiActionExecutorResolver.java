@@ -1,8 +1,7 @@
-package com.personal.expensecalculator.service.ai;
+package com.personal.expensecalculator.service.ai.action;
 
 import com.personal.expensecalculator.exceptions.BusinessException;
 import com.personal.generated.model.AiActionType;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.EnumMap;

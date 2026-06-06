@@ -1,4 +1,4 @@
-package com.personal.expensecalculator.service.ai;
+package com.personal.expensecalculator.service.ai.guard;
 
 import com.personal.expensecalculator.exceptions.BusinessException;
 import com.personal.expensecalculator.model.Event;

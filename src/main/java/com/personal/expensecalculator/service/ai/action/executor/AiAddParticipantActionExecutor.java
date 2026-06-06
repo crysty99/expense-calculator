@@ -1,4 +1,4 @@
-package com.personal.expensecalculator.service.ai;
+package com.personal.expensecalculator.service.ai.action.executor;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -10,6 +10,7 @@ import com.personal.expensecalculator.exceptions.BusinessException;
 import com.personal.expensecalculator.model.AiConversation;
 import com.personal.expensecalculator.model.AiMessage;
 import com.personal.expensecalculator.service.ParticipantService;
+import com.personal.expensecalculator.service.ai.action.AiActionExecutor;
 import com.personal.generated.model.AiActionType;
 import com.personal.generated.model.ParticipantCreateDTO;
 import com.personal.generated.model.ParticipantViewDTO;
