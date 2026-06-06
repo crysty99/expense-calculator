@@ -30,4 +30,6 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
 
     @Query("select coalesce(sum(e.amount), 0) from Expense e where e.event.id = :eventId")
     BigDecimal getTotalAmountByEventId(Long eventId);
+
+    List<Expense> findAllByEventIdAndTitleIgnoreCase(Long eventId, String title);
 }

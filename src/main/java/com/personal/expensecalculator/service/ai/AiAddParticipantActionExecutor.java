@@ -9,11 +9,10 @@ import com.personal.expensecalculator.dto.ai.AiPlannedAction;
 import com.personal.expensecalculator.exceptions.BusinessException;
 import com.personal.expensecalculator.model.AiConversation;
 import com.personal.expensecalculator.model.AiMessage;
-import com.personal.expensecalculator.model.Event;
-import com.personal.expensecalculator.model.Participant;
-import com.personal.expensecalculator.repository.ParticipantRepository;
-import com.personal.expensecalculator.service.EventService;
+import com.personal.expensecalculator.service.ParticipantService;
 import com.personal.generated.model.AiActionType;
+import com.personal.generated.model.ParticipantCreateDTO;
+import com.personal.generated.model.ParticipantViewDTO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -22,8 +21,7 @@ import org.springframework.stereotype.Component;
 public class AiAddParticipantActionExecutor implements AiActionExecutor {
 
     private final ObjectMapper objectMapper;
-    private final EventService eventService;
-    private final ParticipantRepository participantRepository;
+    private final ParticipantService participantService;
 
     @Override
     public AiActionType getSupportedType() {
@@ -39,27 +37,17 @@ public class AiAddParticipantActionExecutor implements AiActionExecutor {
     ) {
         AiAddParticipantPayload payload = readPayload(plannedAction.payloadJson());
 
-        String displayName = normalizeDisplayName(payload.displayName());
+        ParticipantCreateDTO request = new ParticipantCreateDTO();
+        request.setDisplayName(normalizeDisplayName(payload.displayName()));
 
-        if (participantRepository.existsByEventIdAndDisplayNameIgnoreCaseAndActiveTrue(
+        ParticipantViewDTO savedParticipant = participantService.addParticipant(
                 context.event().id(),
-                displayName
-        )) {
-            throw new BusinessException("Participant already exists in this event: " + displayName);
-        }
-
-        Event event = eventService.getEventEntityById(context.event().id());
-
-        Participant participant = new Participant();
-        participant.setEvent(event);
-        participant.setDisplayName(displayName);
-        participant.setActive(true);
-
-        Participant savedParticipant = participantRepository.save(participant);
+                request
+        );
 
         return AiActionExecutionResult.executed(
                 "Am adăugat participantul " + savedParticipant.getDisplayName() + ".",
-                toJson(new AiAddParticipantPayload(savedParticipant.getDisplayName())),
+                toJson(savedParticipant),
                 "PARTICIPANT",
                 savedParticipant.getId()
         );

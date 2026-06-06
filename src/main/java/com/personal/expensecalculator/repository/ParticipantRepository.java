@@ -11,7 +11,7 @@ public interface ParticipantRepository extends JpaRepository<Participant, Long> 
     List<Participant> findAllByEventIdAndActiveTrue(Long eventId);
 
     Optional<Participant> findByEventIdAndDisplayNameIgnoreCase(Long eventId, String displayName);
-
+    Optional<Participant> findByEventIdAndDisplayNameIgnoreCaseAndActiveTrue(Long eventId, String displayName);
     List<Participant> findAllByEventIdOrderByDisplayNameAsc(Long eventId);
 
     boolean existsByEventIdAndDisplayNameIgnoreCaseAndActiveTrue(Long eventId, String displayName);

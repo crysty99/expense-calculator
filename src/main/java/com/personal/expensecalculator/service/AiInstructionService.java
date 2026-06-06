@@ -93,7 +93,69 @@ public class AiInstructionService {
             ));
         }
 
+        AiPlannedAction paymentAction = extractSetExpensePaymentAction(message, normalizedMessage);
+        if (paymentAction != null) {
+            return List.of(paymentAction);
+        }
+
         return List.of();
+    }
+
+    private AiPlannedAction extractSetExpensePaymentAction(
+            String originalMessage,
+            String normalizedMessage
+    ) {
+        if (originalMessage == null || originalMessage.isBlank()) {
+            return null;
+        }
+
+        String[] separators = {
+                " a fost platit de ",
+                " a fost plătit de ",
+                " l-a platit ",
+                " l-a plătit ",
+                " a platit ",
+                " a plătit "
+        };
+
+        for (String separator : separators) {
+            int index = normalizedMessage.indexOf(separator);
+
+            if (index < 0) {
+                continue;
+            }
+
+            String expenseName = originalMessage.substring(0, index).trim();
+            String participantName = originalMessage.substring(index + separator.length()).trim();
+
+            expenseName = cleanupSimpleText(expenseName);
+            participantName = cleanupSimpleText(participantName);
+
+            if (expenseName.isBlank() || participantName.isBlank()) {
+                return null;
+            }
+
+            String payload = """
+                {
+                  "expenseName": "%s",
+                  "payments": [
+                    {
+                      "participantName": "%s"
+                    }
+                  ]
+                }
+                """.formatted(
+                    escapeJson(expenseName),
+                    escapeJson(participantName)
+            );
+
+            return new AiPlannedAction(
+                    AiActionType.SET_EXPENSE_PAYMENTS,
+                    payload
+            );
+        }
+
+        return null;
     }
 
     private String extractAddParticipantName(String originalMessage, String normalizedMessage) {
@@ -127,14 +189,22 @@ public class AiInstructionService {
         return null;
     }
 
-    private String cleanupParticipantName(String displayName) {
-        String cleaned = displayName.trim();
+    private String cleanupSimpleText(String value) {
+        if (value == null) {
+            return "";
+        }
+
+        String cleaned = value.trim();
 
         cleaned = cleaned.replace(".", "");
         cleaned = cleaned.replace("!", "");
         cleaned = cleaned.replace("?", "");
 
         return cleaned.trim();
+    }
+
+    private String cleanupParticipantName(String displayName) {
+        return cleanupSimpleText(displayName);
     }
 
     private String escapeJson(String value) {
