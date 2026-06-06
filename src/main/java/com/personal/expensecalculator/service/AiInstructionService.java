@@ -8,8 +8,14 @@ import com.personal.expensecalculator.model.AiMessage;
 import com.personal.expensecalculator.model.Event;
 import com.personal.expensecalculator.service.ai.AiActionExecutionService;
 import com.personal.expensecalculator.service.ai.AiEventGuardService;
+import com.personal.expensecalculator.service.ai.AiPlannerService;
 import com.personal.expensecalculator.util.AiMapper;
-import com.personal.generated.model.*;
+import com.personal.generated.model.AiActionStatus;
+import com.personal.generated.model.AiInstructionRequestDTO;
+import com.personal.generated.model.AiInstructionResponseDTO;
+import com.personal.generated.model.EventReadinessDTO;
+import com.personal.generated.model.SettlementViewDTO;
+import com.personal.generated.model.SplitPreviewDTO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,31 +23,32 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Locale;
 
-import static org.apache.commons.lang3.StringEscapeUtils.escapeJson;
-
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class AiInstructionService {
 
-    private final AiConversationService aiConversationService;
-    private final AiEventContextBuilder aiEventContextBuilder;
-    private final AiActionExecutionService aiActionExecutionService;
-    private final SplitService splitService;
     private final EventService eventService;
     private final AiEventGuardService aiEventGuardService;
+    private final AiConversationService aiConversationService;
+    private final AiEventContextBuilder aiEventContextBuilder;
+    private final AiPlannerService aiPlannerService;
+    private final AiActionExecutionService aiActionExecutionService;
+    private final SplitService splitService;
 
     public AiInstructionResponseDTO processAiInstruction(AiInstructionRequestDTO request) {
         Event event = eventService.getEventEntityById(request.getEventId());
         aiEventGuardService.validateEventCanUseAssistant(event);
 
         AiConversation conversation = aiConversationService.getOrCreateActiveConversation(request.getEventId());
-
         AiMessage userMessage = aiConversationService.addUserMessage(conversation, request.getMessage());
 
         AiEventContext context = aiEventContextBuilder.buildContext(request.getEventId());
 
-        List<AiPlannedAction> plannedActions = planMockActions(request.getMessage());
+        List<AiPlannedAction> plannedActions = aiPlannerService.planActions(
+                request.getMessage(),
+                context
+        );
 
         List<AiAction> executedActions = aiActionExecutionService.executeActions(
                 conversation,
@@ -62,6 +69,7 @@ public class AiInstructionService {
         String assistantMessage = buildAssistantMessage(
                 request.getMessage(),
                 executedActions,
+                plannedActions,
                 calculationResult,
                 readiness
         );
@@ -79,138 +87,6 @@ public class AiInstructionService {
         response.setSettlement(calculationResult.settlement());
 
         return response;
-    }
-
-    private List<AiPlannedAction> planMockActions(String message) {
-        String normalizedMessage = normalize(message);
-
-        String displayName = extractAddParticipantName(message, normalizedMessage);
-
-        if (displayName != null) {
-            return List.of(new AiPlannedAction(
-                    AiActionType.ADD_PARTICIPANT,
-                    "{\"displayName\":\"" + escapeJson(displayName) + "\"}"
-            ));
-        }
-
-        AiPlannedAction paymentAction = extractSetExpensePaymentAction(message, normalizedMessage);
-        if (paymentAction != null) {
-            return List.of(paymentAction);
-        }
-
-        return List.of();
-    }
-
-    private AiPlannedAction extractSetExpensePaymentAction(
-            String originalMessage,
-            String normalizedMessage
-    ) {
-        if (originalMessage == null || originalMessage.isBlank()) {
-            return null;
-        }
-
-        String[] separators = {
-                " a fost platit de ",
-                " a fost plătit de ",
-                " l-a platit ",
-                " l-a plătit ",
-                " a platit ",
-                " a plătit "
-        };
-
-        for (String separator : separators) {
-            int index = normalizedMessage.indexOf(separator);
-
-            if (index < 0) {
-                continue;
-            }
-
-            String expenseName = originalMessage.substring(0, index).trim();
-            String participantName = originalMessage.substring(index + separator.length()).trim();
-
-            expenseName = cleanupSimpleText(expenseName);
-            participantName = cleanupSimpleText(participantName);
-
-            if (expenseName.isBlank() || participantName.isBlank()) {
-                return null;
-            }
-
-            String payload = """
-                {
-                  "expenseName": "%s",
-                  "payments": [
-                    {
-                      "participantName": "%s"
-                    }
-                  ]
-                }
-                """.formatted(
-                    escapeJson(expenseName),
-                    escapeJson(participantName)
-            );
-
-            return new AiPlannedAction(
-                    AiActionType.SET_EXPENSE_PAYMENTS,
-                    payload
-            );
-        }
-
-        return null;
-    }
-
-    private String extractAddParticipantName(String originalMessage, String normalizedMessage) {
-        if (originalMessage == null || originalMessage.isBlank()) {
-            return null;
-        }
-
-        String[] prefixes = {
-                "adauga participant ",
-                "adaugă participant ",
-                "adauga-l pe ",
-                "adaugă-l pe ",
-                "adauga pe ",
-                "adaugă pe ",
-                "adauga ",
-                "adaugă "
-        };
-
-        for (String prefix : prefixes) {
-            if (normalizedMessage.startsWith(prefix)) {
-                String displayName = originalMessage.substring(prefix.length()).trim();
-
-                if (displayName.isBlank()) {
-                    return null;
-                }
-
-                return cleanupParticipantName(displayName);
-            }
-        }
-
-        return null;
-    }
-
-    private String cleanupSimpleText(String value) {
-        if (value == null) {
-            return "";
-        }
-
-        String cleaned = value.trim();
-
-        cleaned = cleaned.replace(".", "");
-        cleaned = cleaned.replace("!", "");
-        cleaned = cleaned.replace("?", "");
-
-        return cleaned.trim();
-    }
-
-    private String cleanupParticipantName(String displayName) {
-        return cleanupSimpleText(displayName);
-    }
-
-    private String escapeJson(String value) {
-        return value
-                .replace("\\", "\\\\")
-                .replace("\"", "\\\"");
     }
 
     private CalculationResult resolveDeterministicCalculation(
@@ -244,6 +120,7 @@ public class AiInstructionService {
     private String buildAssistantMessage(
             String userMessage,
             List<AiAction> executedActions,
+            List<AiPlannedAction> plannedActions,
             CalculationResult calculationResult,
             EventReadinessDTO readiness
     ) {
@@ -267,9 +144,11 @@ public class AiInstructionService {
                     .orElse("Am executat acțiunea cerută.");
         }
 
-        return "Am primit mesajul: \""
-                + userMessage
-                + "\". Momentan partea de interpretare AI pentru modificări nu este implementată încă.";
+        if (!plannedActions.isEmpty()) {
+            return "Am interpretat mesajul, dar nu am executat nicio acțiune.";
+        }
+
+        return "Momentan interpretarea AI pentru modificări nu este activă. Pot folosi calculele deterministe pentru preview sau settlement dacă eventul este pregătit.";
     }
 
     private String buildPreviewMessage(SplitPreviewDTO preview) {
