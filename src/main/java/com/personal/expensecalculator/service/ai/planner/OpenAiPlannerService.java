@@ -36,7 +36,8 @@ public class OpenAiPlannerService implements AiPlannerService {
             String userMessage,
             AiEventContext context
     ) {
-        if (openAiProperties.getApiKey() == null || openAiProperties.getApiKey().isBlank()) {
+        System.out.println("ENV OPENAI_API_KEY exists: " + (System.getenv("OPENAI_API_KEY") != null));
+        System.out.println("PROP apiKey exists: " + (openAiProperties.getApiKey() != null && !openAiProperties.getApiKey().isBlank()));        if (openAiProperties.getApiKey() == null || openAiProperties.getApiKey().isBlank()) {
             throw new BusinessException("OpenAI API key is not configured.");
         }
 
