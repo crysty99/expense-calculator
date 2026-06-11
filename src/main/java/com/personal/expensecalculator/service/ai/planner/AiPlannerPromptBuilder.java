@@ -56,6 +56,28 @@ public class AiPlannerPromptBuilder {
                 - DELETE_SPLIT_RULE
                 - DELETE_SETTLEMENT_ADJUSTMENT
 
+                For ADD_PARTICIPANT:
+                - Use this action when the user asks to add, invite, include, or register a person in the event.
+                - The payloadJson object must contain displayName.
+                - displayName must be the participant name exactly as mentioned by the user, trimmed.
+                - Do not invent email, phone, id, amount, or any other field.
+                - Do not use ADD_PARTICIPANT if the user asks to rename, remove, deactivate, or pay for a participant.
+                
+                Example:
+                User message: "adauga participant bogdan"
+                Planner output:
+                {
+                  "assistantMessage": "",
+                  "actions": [
+                    {
+                      "actionType": "ADD_PARTICIPANT",
+                      "payloadJson": {
+                        "displayName": "bogdan"
+                      }
+                    }
+                  ]
+                }
+
                 For split rules:
                 - Always provide ruleType, targetType and splitMethod explicitly.
                 - Supported splitMethod values are EQUAL, PERCENTAGE, SHARES.
