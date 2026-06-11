@@ -7,9 +7,9 @@ import org.springframework.stereotype.Service;
 
 @Service
 @ConditionalOnProperty(
-        prefix = "app.ai.openai",
-        name = "enabled",
-        havingValue = "false",
+        prefix = "app.ai",
+        name = "provider",
+        havingValue = "disabled",
         matchIfMissing = true
 )
 public class DisabledAiPlannerService implements AiPlannerService {

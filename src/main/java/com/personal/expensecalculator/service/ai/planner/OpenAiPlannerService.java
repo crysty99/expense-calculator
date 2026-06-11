@@ -19,9 +19,9 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 @ConditionalOnProperty(
-        prefix = "app.ai.openai",
-        name = "enabled",
-        havingValue = "true"
+        prefix = "app.ai",
+        name = "provider",
+        havingValue = "openai"
 )
 public class OpenAiPlannerService implements AiPlannerService {
 

@@ -9,7 +9,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "app.ai.openai")
 public class OpenAiProperties {
 
-    private boolean enabled;
     private String apiKey;
     private String model = "gpt-4.1-mini";
     private String url = "https://api.openai.com/v1/responses";

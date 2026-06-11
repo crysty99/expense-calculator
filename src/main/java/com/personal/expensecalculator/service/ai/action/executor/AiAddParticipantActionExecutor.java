@@ -37,7 +37,7 @@ public class AiAddParticipantActionExecutor implements AiActionExecutor {
             AiPlannedAction plannedAction
     ) {
         AiAddParticipantPayload payload = readPayload(plannedAction.payloadJson());
-
+        System.out.println("payload: " + payload);
         ParticipantCreateDTO request = new ParticipantCreateDTO();
         request.setDisplayName(normalizeDisplayName(payload.displayName()));
 

@@ -20,9 +20,9 @@ public class AiPlannerJsonSchemaProvider {
                       "items": {
                         "type": "object",
                         "additionalProperties": false,
-                        "required": ["type", "payloadJson"],
+                        "required": ["actionType", "payloadJson"],
                         "properties": {
-                          "type": {
+                          "actionType": {
                             "type": "string",
                             "enum": [
                               "ADD_PARTICIPANT",
@@ -42,7 +42,7 @@ public class AiPlannerJsonSchemaProvider {
                             ]
                           },
                           "payloadJson": {
-                            "type": "string"
+                            "type": "object"
                           }
                         }
                       }

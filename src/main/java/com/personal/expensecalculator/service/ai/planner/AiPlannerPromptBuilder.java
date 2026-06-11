@@ -6,9 +6,15 @@ import com.personal.expensecalculator.dto.ai.AiEventContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
+import java.util.List;
+
 @Component
 @RequiredArgsConstructor
 public class AiPlannerPromptBuilder {
+
+    private static final int MAX_RECENT_MESSAGES = 5;
+    private static final int MAX_RECENT_ACTIONS = 5;
 
     private final ObjectMapper objectMapper;
 
@@ -59,7 +65,21 @@ public class AiPlannerPromptBuilder {
                 - Do not invent participants, expenses, or items that are not in context.
                 - If a name is ambiguous, return no action and explain the ambiguity in assistantMessage.
 
+                Each action must contain:
+                - actionType: one of the allowed action types
+                - payloadJson: a JSON object containing the payload for that action
+
                 Return only valid JSON matching the planner output schema.
+                
+                If you cannot confidently map the user message to one of the allowed action types, return:
+                {
+                  "assistantMessage": "Nu am putut identifica o acțiune sigură.",
+                  "actions": []
+                }
+                
+                Never return an action with null actionType.
+                Never return an action with missing actionType.
+                Never return unknown action types.
                 """;
     }
 
@@ -71,12 +91,188 @@ public class AiPlannerPromptBuilder {
                 User message:
                 %s
 
-                Event context:
+                Compact event context:
                 %s
                 """.formatted(
                 userMessage,
-                toJson(context)
+                toJson(toCompactContext(context))
         );
+    }
+
+    private CompactPlannerContext toCompactContext(AiEventContext context) {
+        return new CompactPlannerContext(
+                toCompactEvent(context.event()),
+                safeList(context.participants()).stream()
+                        .map(this::toCompactParticipant)
+                        .toList(),
+                safeList(context.expenses()).stream()
+                        .map(this::toCompactExpense)
+                        .toList(),
+                safeList(context.splitRules()).stream()
+                        .map(this::toCompactSplitRule)
+                        .toList(),
+                safeList(context.settlementAdjustments()).stream()
+                        .map(this::toCompactSettlementAdjustment)
+                        .toList(),
+                toCompactConversation(context.conversation())
+        );
+    }
+
+    private CompactEvent toCompactEvent(AiEventContext.EventContext event) {
+        if (event == null) {
+            return null;
+        }
+
+        return new CompactEvent(
+                event.id(),
+                event.name(),
+                event.currency(),
+                event.status() == null ? null : event.status().name()
+        );
+    }
+
+    private CompactParticipant toCompactParticipant(AiEventContext.ParticipantContext participant) {
+        return new CompactParticipant(
+                participant.id(),
+                participant.displayName(),
+                participant.active()
+        );
+    }
+
+    private CompactExpense toCompactExpense(AiEventContext.ExpenseContext expense) {
+        return new CompactExpense(
+                expense.id(),
+                expense.title(),
+                expense.amount(),
+                expense.category() == null ? null : expense.category().name(),
+                safeList(expense.items()).stream()
+                        .map(this::toCompactExpenseItem)
+                        .toList(),
+                safeList(expense.payments()).stream()
+                        .map(this::toCompactExpensePayment)
+                        .toList()
+        );
+    }
+
+    private CompactExpenseItem toCompactExpenseItem(AiEventContext.ExpenseItemContext item) {
+        return new CompactExpenseItem(
+                item.id(),
+                item.expenseId(),
+                item.expenseTitle(),
+                item.name(),
+                item.amount(),
+                item.category() == null ? null : item.category().name()
+        );
+    }
+
+    private CompactExpensePayment toCompactExpensePayment(AiEventContext.ExpensePaymentContext payment) {
+        return new CompactExpensePayment(
+                payment.id(),
+                payment.expenseId(),
+                payment.paidByParticipantId(),
+                payment.paidByParticipantName(),
+                payment.amount()
+        );
+    }
+
+    private CompactSplitRule toCompactSplitRule(AiEventContext.SplitRuleContext splitRule) {
+        return new CompactSplitRule(
+                splitRule.id(),
+                splitRule.ruleType() == null ? null : splitRule.ruleType().name(),
+                splitRule.targetType() == null ? null : splitRule.targetType().name(),
+                splitRule.targetExpenseId(),
+                splitRule.targetExpenseTitle(),
+                splitRule.targetExpenseItemId(),
+                splitRule.targetExpenseItemName(),
+                splitRule.targetCategory() == null ? null : splitRule.targetCategory().name(),
+                splitRule.splitMethod() == null ? null : splitRule.splitMethod().name(),
+                safeList(splitRule.participants()).stream()
+                        .map(this::toCompactSplitRuleParticipant)
+                        .toList()
+        );
+    }
+
+    private CompactSplitRuleParticipant toCompactSplitRuleParticipant(
+            AiEventContext.SplitRuleParticipantContext participant
+    ) {
+        return new CompactSplitRuleParticipant(
+                participant.participantId(),
+                participant.participantName(),
+                participant.value()
+        );
+    }
+
+    private CompactSettlementAdjustment toCompactSettlementAdjustment(
+            AiEventContext.SettlementAdjustmentContext adjustment
+    ) {
+        return new CompactSettlementAdjustment(
+                adjustment.id(),
+                adjustment.fromParticipantId(),
+                adjustment.fromParticipantName(),
+                adjustment.toParticipantId(),
+                adjustment.toParticipantName(),
+                adjustment.amount()
+        );
+    }
+
+    private CompactConversation toCompactConversation(AiEventContext.ConversationContext conversation) {
+        if (conversation == null) {
+            return null;
+        }
+
+        return new CompactConversation(
+                conversation.conversationId(),
+                takeLast(safeList(conversation.recentMessages()), MAX_RECENT_MESSAGES).stream()
+                        .map(this::toCompactMessage)
+                        .toList(),
+                takeLast(safeList(conversation.recentActions()), MAX_RECENT_ACTIONS).stream()
+                        .map(this::toCompactAction)
+                        .toList(),
+                toCompactClarification(conversation.pendingClarification())
+        );
+    }
+
+    private CompactMessage toCompactMessage(AiEventContext.MessageContext message) {
+        return new CompactMessage(
+                message.role(),
+                message.content()
+        );
+    }
+
+    private CompactAction toCompactAction(AiEventContext.ActionContext action) {
+        return new CompactAction(
+                action.actionType(),
+                action.status(),
+                action.resultEntityType(),
+                action.resultEntityId(),
+                action.errorMessage()
+        );
+    }
+
+    private CompactClarification toCompactClarification(AiEventContext.ClarificationContext clarification) {
+        if (clarification == null) {
+            return null;
+        }
+
+        return new CompactClarification(
+                clarification.question(),
+                clarification.optionsJson()
+        );
+    }
+
+    private <T> List<T> safeList(List<T> values) {
+        return values == null ? List.of() : values;
+    }
+
+    private <T> List<T> takeLast(
+            List<T> values,
+            int limit
+    ) {
+        if (values.size() <= limit) {
+            return values;
+        }
+
+        return values.subList(values.size() - limit, values.size());
     }
 
     private String toJson(Object value) {
@@ -85,5 +281,119 @@ public class AiPlannerPromptBuilder {
         } catch (JsonProcessingException exception) {
             throw new IllegalStateException("Could not serialize AI event context.", exception);
         }
+    }
+
+    private record CompactPlannerContext(
+            CompactEvent event,
+            List<CompactParticipant> participants,
+            List<CompactExpense> expenses,
+            List<CompactSplitRule> splitRules,
+            List<CompactSettlementAdjustment> settlementAdjustments,
+            CompactConversation conversation
+    ) {
+    }
+
+    private record CompactEvent(
+            Long id,
+            String name,
+            String currency,
+            String status
+    ) {
+    }
+
+    private record CompactParticipant(
+            Long id,
+            String displayName,
+            boolean active
+    ) {
+    }
+
+    private record CompactExpense(
+            Long id,
+            String title,
+            BigDecimal amount,
+            String category,
+            List<CompactExpenseItem> items,
+            List<CompactExpensePayment> payments
+    ) {
+    }
+
+    private record CompactExpenseItem(
+            Long id,
+            Long expenseId,
+            String expenseTitle,
+            String name,
+            BigDecimal amount,
+            String category
+    ) {
+    }
+
+    private record CompactExpensePayment(
+            Long id,
+            Long expenseId,
+            Long paidByParticipantId,
+            String paidByParticipantName,
+            BigDecimal amount
+    ) {
+    }
+
+    private record CompactSplitRule(
+            Long id,
+            String ruleType,
+            String targetType,
+            Long targetExpenseId,
+            String targetExpenseTitle,
+            Long targetExpenseItemId,
+            String targetExpenseItemName,
+            String targetCategory,
+            String splitMethod,
+            List<CompactSplitRuleParticipant> participants
+    ) {
+    }
+
+    private record CompactSplitRuleParticipant(
+            Long participantId,
+            String participantName,
+            BigDecimal value
+    ) {
+    }
+
+    private record CompactSettlementAdjustment(
+            Long id,
+            Long fromParticipantId,
+            String fromParticipantName,
+            Long toParticipantId,
+            String toParticipantName,
+            BigDecimal amount
+    ) {
+    }
+
+    private record CompactConversation(
+            Long conversationId,
+            List<CompactMessage> recentMessages,
+            List<CompactAction> recentActions,
+            CompactClarification pendingClarification
+    ) {
+    }
+
+    private record CompactMessage(
+            String role,
+            String content
+    ) {
+    }
+
+    private record CompactAction(
+            String actionType,
+            String status,
+            String resultEntityType,
+            Long resultEntityId,
+            String errorMessage
+    ) {
+    }
+
+    private record CompactClarification(
+            String question,
+            String optionsJson
+    ) {
     }
 }
