@@ -13,6 +13,8 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 
 @Service
@@ -34,11 +36,24 @@ public class LocalAiPlannerService implements AiPlannerService {
             String userMessage,
             AiEventContext context
     ) {
+        Instant startedAt = Instant.now();
+
         String systemPrompt = promptBuilder.buildSystemPrompt();
         String userPrompt = promptBuilder.buildUserPrompt(userMessage, context);
 
-        String plannerResponseJson = callLocalModel(systemPrompt, userPrompt);
+        String fullPrompt = buildPrompt(systemPrompt, userPrompt);
+
+        logPromptStats(fullPrompt);
+
+        String plannerResponseJson = callLocalModel(fullPrompt);
+
+        long elapsedMillis = Duration.between(startedAt, Instant.now()).toMillis();
+
+        System.out.println("AI local response time ms: " + elapsedMillis);
+        System.out.println("AI local response chars: " + plannerResponseJson.length());
+        System.out.println("AI local response estimated tokens: " + estimateTokens(plannerResponseJson));
         System.out.println("AI planner raw response: " + plannerResponseJson);
+
         try {
             AiPlannerOutputDTO output = objectMapper.readValue(plannerResponseJson, AiPlannerOutputDTO.class);
             return outputMapper.toPlannerResult(output);
@@ -47,15 +62,15 @@ public class LocalAiPlannerService implements AiPlannerService {
         }
     }
 
-    private String callLocalModel(
-            String systemPrompt,
-            String userPrompt
-    ) {
+    private String callLocalModel(String fullPrompt) {
         Map<String, Object> requestBody = Map.of(
                 "model", localAiProperties.getModel(),
-                "prompt", buildPrompt(systemPrompt, userPrompt),
+                "prompt", fullPrompt,
                 "stream", false,
-                "format", "json"
+                "format", "json",
+                "options", Map.of(
+                        "temperature", 0
+                )
         );
 
         JsonNode response = RestClient.create()
@@ -82,6 +97,20 @@ public class LocalAiPlannerService implements AiPlannerService {
                 Do not include markdown.
                 Do not include explanation outside JSON.
                 """.formatted(systemPrompt, userPrompt);
+    }
+
+    private void logPromptStats(String fullPrompt) {
+        System.out.println("AI local model: " + localAiProperties.getModel());
+        System.out.println("AI local prompt chars: " + fullPrompt.length());
+        System.out.println("AI local prompt estimated tokens: " + estimateTokens(fullPrompt));
+    }
+
+    private int estimateTokens(String text) {
+        if (text == null || text.isBlank()) {
+            return 0;
+        }
+
+        return Math.max(1, text.length() / 4);
     }
 
     private String extractResponseText(JsonNode response) {

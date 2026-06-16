@@ -56,12 +56,24 @@ public class AiPlannerPromptBuilder {
                 - DELETE_SPLIT_RULE
                 - DELETE_SETTLEMENT_ADJUSTMENT
 
+                Multi-action planning:
+                - If the user asks for multiple changes, return multiple actions.
+                - Actions must be ordered exactly as the backend should execute them.
+                - Add or create referenced entities before using them in later actions.
+                - Never invent ids for new entities.
+                - For entities already present in context, prefer ids when there is an exact unambiguous match.
+                - For newly mentioned entities, reference them by name in later payloads.
+                - If a later action depends on an ambiguous earlier action, return no actions and explain the ambiguity.
+
                 For ADD_PARTICIPANT:
-                - Use this action when the user asks to add, invite, include, or register a person in the event.
-                - The payloadJson object must contain displayName.
-                - displayName must be the participant name exactly as mentioned by the user, trimmed.
-                - Do not invent email, phone, id, amount, or any other field.
-                - Do not use ADD_PARTICIPANT if the user asks to rename, remove, deactivate, or pay for a participant.
+                - Use ADD_PARTICIPANT when the user asks to add a person to the event.
+                - The payloadJson object must contain exactly one field: displayName.
+                - displayName must be the exact person name from the current user message.
+                - Do not shorten, normalize, translate, infer, or modify the participant name.
+                - If the user says for example "alexandru", displayName must be "alexandru", not "alex".
+                - Existing participant names are only context. Do not replace a new name with a similar existing participant name.
+                - Do not return empty actions for a clear add participant request.
+                - If the user names multiple participants, return one ADD_PARTICIPANT action for each name.
                 
                 Example:
                 User message: "adauga participant bogdan"
@@ -135,8 +147,8 @@ public class AiPlannerPromptBuilder {
                         .toList(),
                 safeList(context.settlementAdjustments()).stream()
                         .map(this::toCompactSettlementAdjustment)
-                        .toList(),
-                toCompactConversation(context.conversation())
+                        .toList()
+//                toCompactConversation(context.conversation())
         );
     }
 
@@ -310,8 +322,8 @@ public class AiPlannerPromptBuilder {
             List<CompactParticipant> participants,
             List<CompactExpense> expenses,
             List<CompactSplitRule> splitRules,
-            List<CompactSettlementAdjustment> settlementAdjustments,
-            CompactConversation conversation
+            List<CompactSettlementAdjustment> settlementAdjustments
+//            CompactConversation conversation
     ) {
     }
 

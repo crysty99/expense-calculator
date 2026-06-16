@@ -26,7 +26,7 @@ import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
-@Transactional
+//@Transactional  **da 500 la erori in loc de response cu exceptie
 public class AiInstructionService {
 
     private final EventService eventService;
