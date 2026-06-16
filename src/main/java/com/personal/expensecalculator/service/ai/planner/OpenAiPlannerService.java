@@ -28,7 +28,7 @@ public class OpenAiPlannerService implements AiPlannerService {
     private final OpenAiProperties openAiProperties;
     private final ObjectMapper objectMapper;
     private final AiPlannerPromptBuilder promptBuilder;
-    private final AiPlannerJsonSchemaProvider schemaProvider;
+    private final OpenAiPlannerJsonSchemaProvider schemaProvider;
     private final AiPlannerOutputMapper outputMapper;
 
     @Override

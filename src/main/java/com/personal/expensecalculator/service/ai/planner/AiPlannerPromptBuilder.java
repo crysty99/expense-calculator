@@ -75,17 +75,33 @@ public class AiPlannerPromptBuilder {
                 - Do not return empty actions for a clear add participant request.
                 - If the user names multiple participants, return one ADD_PARTICIPANT action for each name.
                 
-                Example:
-                User message: "adauga participant bogdan"
-                Planner output:
+                ADD_PARTICIPANT payloadJson:
                 {
-                  "assistantMessage": "",
-                  "actions": [
+                  "displayName": "participant name"
+                }
+
+                For CREATE_EXPENSE:
+                - Use CREATE_EXPENSE when the user asks to add, create, register, or record an expense.
+                - The payloadJson object must contain title.
+                - If the expense has no item breakdown, payloadJson must contain amount.
+                - If the expense has item breakdown, payloadJson must contain items, and amount is omitted because the backend calculates it from items.
+                - For each item, provide name and unitPrice.
+                - For each item, quantity is optional; if missing, the backend will default it to 1.
+                - Do not invent payer/payment information in CREATE_EXPENSE. Payments are handled by SET_EXPENSE_PAYMENTS.
+                - Do not invent split information in CREATE_EXPENSE. Split rules are handled by CREATE_OR_UPDATE_SPLIT_RULE.
+                - Preserve the expense title from the user message.
+                
+                CREATE_EXPENSE payloadJson:
+                {
+                  "title": "string",
+                  "amount": number | null,
+                  "category": "FOOD | DRINKS | TRANSPORT | ACCOMMODATION | ENTERTAINMENT | OTHER",
+                  "items": [
                     {
-                      "actionType": "ADD_PARTICIPANT",
-                      "payloadJson": {
-                        "displayName": "bogdan"
-                      }
+                      "name": "string",
+                      "quantity": number | null,
+                      "unitPrice": number,
+                      "category": "FOOD | DRINKS | TRANSPORT | ACCOMMODATION | ENTERTAINMENT | OTHER"
                     }
                   ]
                 }
