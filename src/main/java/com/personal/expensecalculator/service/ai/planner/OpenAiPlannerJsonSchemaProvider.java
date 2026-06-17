@@ -3,7 +3,7 @@ package com.personal.expensecalculator.service.ai.planner;
 import org.springframework.stereotype.Component;
 
 @Component
-public class AiPlannerJsonSchemaProvider {
+public class OpenAiPlannerJsonSchemaProvider {
 
     public String getPlannerOutputSchema() {
         return """
@@ -20,9 +20,9 @@ public class AiPlannerJsonSchemaProvider {
                       "items": {
                         "type": "object",
                         "additionalProperties": false,
-                        "required": ["type", "payloadJson"],
+                        "required": ["actionType", "payloadJson"],
                         "properties": {
-                          "type": {
+                          "actionType": {
                             "type": "string",
                             "enum": [
                               "ADD_PARTICIPANT",
@@ -42,7 +42,7 @@ public class AiPlannerJsonSchemaProvider {
                             ]
                           },
                           "payloadJson": {
-                            "type": "string"
+                            "type": "object"
                           }
                         }
                       }

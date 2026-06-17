@@ -26,7 +26,7 @@ import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
-@Transactional
+//@Transactional  **da 500 la erori in loc de response cu exceptie
 public class AiInstructionService {
 
     private final EventService eventService;
@@ -45,11 +45,13 @@ public class AiInstructionService {
         AiMessage userMessage = aiConversationService.addUserMessage(conversation, request.getMessage());
 
         AiEventContext context = aiEventContextBuilder.buildContext(request.getEventId());
-
+        System.out.println("==============CONTEXT: \n" + context);
         AiPlannerResult plannerResult = aiPlannerService.plan(
                 request.getMessage(),
                 context
         );
+        System.out.println("AI planner result response: " + plannerResult);
+
 
         List<AiPlannedAction> plannedActions = plannerResult.actions();
 
@@ -61,6 +63,7 @@ public class AiInstructionService {
         );
 
         AiEventContext refreshedContext = aiEventContextBuilder.buildContext(request.getEventId());
+        System.out.println("=============REFRESHED CONTEXT: \n" + refreshedContext);
         EventReadinessDTO readiness = refreshedContext.readiness();
 
         CalculationResult calculationResult = resolveDeterministicCalculation(

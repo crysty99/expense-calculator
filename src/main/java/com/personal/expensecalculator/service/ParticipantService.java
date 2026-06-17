@@ -53,8 +53,9 @@ public class ParticipantService {
 
     public Boolean removeParticipant(Long id) {
         Participant participant = getParticipantEntityById(id);
-        participant.setActive(false);
-        participantRepository.save(participant);
+//        participant.setActive(false);
+//        participantRepository.save(participant);
+        participantRepository.delete(participant);
         return true;
     }
 

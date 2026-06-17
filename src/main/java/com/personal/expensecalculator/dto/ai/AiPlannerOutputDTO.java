@@ -1,5 +1,6 @@
 package com.personal.expensecalculator.dto.ai;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.personal.generated.model.AiActionType;
 
 import java.util.List;
@@ -10,8 +11,8 @@ public record AiPlannerOutputDTO(
 ) {
 
     public record ActionDTO(
-            AiActionType type,
-            String payloadJson
+            AiActionType actionType,
+            JsonNode payloadJson
     ) {
     }
 }

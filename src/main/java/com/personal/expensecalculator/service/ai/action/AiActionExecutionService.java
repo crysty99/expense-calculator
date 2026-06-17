@@ -28,7 +28,15 @@ public class AiActionExecutionService {
     ) {
         List<AiAction> executedActions = new ArrayList<>();
 
+        if (plannedActions == null || plannedActions.isEmpty()) {
+            return executedActions;
+        }
+
         for (AiPlannedAction plannedAction : plannedActions) {
+            if (plannedAction == null || plannedAction.type() == null) {
+                continue;
+            }
+
             AiActionExecutionResult result = executeSingleAction(
                     conversation,
                     sourceMessage,
