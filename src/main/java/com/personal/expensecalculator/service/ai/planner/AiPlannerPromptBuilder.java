@@ -77,7 +77,7 @@ public class AiPlannerPromptBuilder {
                 
                 ADD_PARTICIPANT payloadJson:
                 {
-                  "displayName": "participant name"
+                  "displayName": "string"
                 }
 
                 For CREATE_EXPENSE:
@@ -94,14 +94,56 @@ public class AiPlannerPromptBuilder {
                 CREATE_EXPENSE payloadJson:
                 {
                   "title": "string",
-                  "amount": number | null,
+                  "amount": BigDecimal | null,
                   "category": "FOOD | DRINKS | TRANSPORT | ACCOMMODATION | ENTERTAINMENT | OTHER",
                   "items": [
                     {
                       "name": "string",
-                      "quantity": number | null,
-                      "unitPrice": number,
+                      "quantity": integer | null,
+                      "unitPrice": integer,
                       "category": "FOOD | DRINKS | TRANSPORT | ACCOMMODATION | ENTERTAINMENT | OTHER"
+                    }
+                  ]
+                }
+
+                For SET_EXPENSE_PAYMENTS:
+                - Use SET_EXPENSE_PAYMENTS when the user says who paid an expense, who covered an expense, or how much each participant paid for an expense.
+                - Payments represent who actually paid money, not who should split or owe the cost.
+                - Do not use SET_EXPENSE_PAYMENTS for split rules. Split rules are handled by CREATE_OR_UPDATE_SPLIT_RULE.
+                - The payloadJson object must contain either expenseId or expenseName.
+                - Use expenseId only when the expense is already present in context and the match is exact and unambiguous.
+                - Use expenseName when referring to a newly created expense from the same multi-action message or when no exact expense id can be safely selected.
+                - The payloadJson object must contain payments.
+                - Each payment must contain either participantId or participantName.
+                - Use participantId only when the participant is already present in context and the match is exact and unambiguous.
+                - Use participantName when referring to a newly added participant from the same multi-action message.
+                - If there is exactly one payer and the user does not mention an amount, omit amount. The backend will use the full expense amount.
+                - If there are multiple payers, provide amount for each payer.
+                - If the user says "eu am plătit" and the current user participant is not explicitly known from context, return no action and ask which participant paid.
+                - Do not invent participants, expenses, amounts, or ids.
+                
+                SET_EXPENSE_PAYMENTS payloadJson example with one payer and explicit amount:
+                {
+                  "expenseName": "Lidl",
+                  "payments": [
+                    {
+                      "participantName": "Sorin",
+                      "amount": 200.50
+                    }
+                  ]
+                }
+                
+                SET_EXPENSE_PAYMENTS payloadJson example with multiple payers:
+                {
+                  "expenseName": "Lidl",
+                  "payments": [
+                    {
+                      "participantName": "Sorin",
+                      "amount": 120.00
+                    },
+                    {
+                      "participantName": "Andrei",
+                      "amount": 80.75
                     }
                   ]
                 }
